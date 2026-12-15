@@ -1,0 +1,47 @@
+---
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main>
+      <slot />
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  /* Dark and calm: the page is read outdoors at night, so no bright surfaces. */
+  :root {
+    --sky: #0b1020;
+    --panel: #151b30;
+    --text: #e8e6df;
+    --muted: #a3a8bd;
+    --accent: #f2c66d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--sky);
+    color: var(--text);
+    font: 1.125rem/1.65 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  main {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem 4rem;
+  }
+  a { color: var(--accent); }
+  h1 { font-size: 1.75rem; line-height: 1.25; margin: 0.5rem 0 1rem; }
+</style>

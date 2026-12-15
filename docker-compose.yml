@@ -1,0 +1,22 @@
+# Local development. Node runs only here, never on the host.
+#   docker compose up        -> http://localhost:4321
+#   docker compose run --rm web npm run build
+services:
+  web:
+    image: node:22-slim
+    working_dir: /work
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 4321"
+    ports:
+      - "4321:4321"
+    environment:
+      ASTRO_TELEMETRY_DISABLED: "1"
+      npm_config_update_notifier: "false"
+      # File events from the Mac do not always reach the container; poll instead.
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - .:/work
+      - node-modules:/work/node_modules
+
+volumes:
+  node-modules:
+    name: tonight-sky-node-modules

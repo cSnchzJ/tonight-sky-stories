@@ -1,0 +1,70 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+
+// One static page per story: /historias/pleyades/mexica-8-12/
+export async function getStaticPaths() {
+  const stories = await getCollection('stories');
+  return stories.map((story) => ({ params: { id: story.id }, props: { story } }));
+}
+
+const { story } = Astro.props;
+const { Content } = await render(story);
+const { title, culture, level, sources, claims, audio } = story.data;
+---
+
+<Base title={title}>
+  <p class="meta">{culture} · {level} años</p>
+  <h1>{title}</h1>
+
+  {audio && <audio controls preload="none" src={audio}>Tu navegador no reproduce audio.</audio>}
+
+  <article>
+    <Content />
+  </article>
+
+  <!-- <details> opens and closes without JavaScript, so it works on any phone. -->
+  <details>
+    <summary>¿De dónde sale esto?</summary>
+    <p>Cada dato de esta historia se revisó contra su fuente. Aquí está cada uno y dónde comprobarlo.</p>
+    <ol class="claims">
+      {claims.map((c) => {
+        const s = sources[c.source];
+        return (
+          <li>
+            <p>{c.claim}</p>
+            <p class="where">
+              {s.url ? <a href={s.url} rel="noopener">{s.title}</a> : s.title} · {c.where}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
+    <h2>Fuentes</h2>
+    <ul class="sources">
+      {sources.map((s) => (
+        <li>
+          {s.author}{s.year && ` (${s.year})`}.{' '}
+          {s.url ? <a href={s.url} rel="noopener">{s.title}</a> : <em>{s.title}</em>}
+        </li>
+      ))}
+    </ul>
+  </details>
+</Base>
+
+<style>
+  .meta { color: var(--muted); font-size: 0.9rem; margin: 0; text-transform: uppercase; letter-spacing: 0.05em; }
+  audio { width: 100%; margin-bottom: 1rem; }
+  details {
+    margin-top: 2.5rem;
+    background: var(--panel);
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  h2 { font-size: 1.1rem; margin-top: 1.5rem; }
+  .claims, .sources { padding-left: 1.25rem; font-size: 1rem; }
+  .claims li { margin-bottom: 0.9rem; }
+  .claims p { margin: 0; }
+  .where { color: var(--muted); font-size: 0.9rem; }
+</style>

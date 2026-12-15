@@ -1,0 +1,38 @@
+{
+  "name": "tonight-sky-stories",
+  "env": {
+    "production": {
+      // Production trusts only the origins Amplify hosts (no localhost).
+      "backend": {
+        "auth": {
+          "appName": "Tonight Sky Stories",
+          "emailAndPassword": {
+            "enabled": true,
+            "disableSignUp": true
+          }
+        }
+      }
+    },
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm install",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  "backend": {
+    // The app has no accounts: visitors stay anonymous (many are minors).
+    // Sign-up is off; the event counter writes with the publishable key (anon role).
+    "auth": {
+      "appName": "Tonight Sky Stories",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true
+      },
+      // The dev server runs in our own container (docker compose), not under `local run`.
+      "trustedOrigins": [
+        "http://localhost:4321"
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+// Temporary home: a plain list of stories until the form (level, borough, interest) exists.
+const stories = (await getCollection('stories')).sort((a, b) => a.id.localeCompare(b.id));
+---
+
+<Base title="Historias del cielo de esta noche">
+  <h1>Historias del cielo de esta noche</h1>
+  <ul>
+    {stories.map((s) => (
+      <li>
+        <a href={`/historias/${s.id}/`}>{s.data.title}</a>
+        <span class="meta"> · {s.data.culture} · {s.data.level} años</span>
+      </li>
+    ))}
+  </ul>
+</Base>
+
+<style>
+  .meta { color: var(--muted); font-size: 0.9rem; }
+  li { margin-bottom: 0.75rem; }
+</style>
