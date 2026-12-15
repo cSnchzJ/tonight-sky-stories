@@ -124,8 +124,12 @@ const skyData = {
 
     const wanted = INTERESTS.find((i) => i.value === interest)?.label ?? interest;
     note.hidden = Boolean(match);
-    // Say what is true: we lack a story for that, not that it is missing from the sky.
-    note.textContent = `Todavía no tenemos una historia de ${wanted.toLowerCase()} para esta noche, así que te recomendamos esto, que sí está en el cielo:`;
+    // Say what is true. data.objects holds only objects with a story, so if one matches the
+    // interest, we have its story and it is just not up tonight; if none does, we lack the story.
+    const haveStory = data.objects.some((o) => o.interest === interest);
+    note.textContent = haveStory
+      ? 'Lo que elegiste no se ve bien esta noche desde la ciudad, así que te recomendamos esto, que sí está en el cielo:'
+      : `Todavía no tenemos una historia de ${wanted.toLowerCase()}, así que te recomendamos esto, que sí está en el cielo:`;
 
     // One story of that object for the chosen level; if there are several cultures, any of them.
     const options = data.stories.filter((s) => s.object === pick.o.id && s.level === level);
