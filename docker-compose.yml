@@ -1,11 +1,11 @@
 # Local development. Node runs only here, never on the host.
-#   docker compose up        -> http://localhost:4321
+#   docker compose up        -> http://localhost:4321 (it first drops the dev lock a replaced container may leave behind)
 #   docker compose run --rm web npm run build
 services:
   web:
     image: node:22-slim
     working_dir: /work
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 4321"
+    command: sh -c "rm -f .astro/dev.json && npm install && npm run dev -- --host 0.0.0.0 --port 4321"
     ports:
       - "4321:4321"
     environment:
@@ -13,6 +13,10 @@ services:
       npm_config_update_notifier: "false"
       # File events from the Mac do not always reach the container; poll instead.
       CHOKIDAR_USEPOLLING: "true"
+      # Local backend from scripts/local-backend.sh. The browser on the Mac calls it,
+      # so localhost here means the Mac, not the container.
+      AMPLIFY_BACKEND_URL: http://localhost:3001
+      AMPLIFY_BACKEND_PUBLISHABLE_KEY: hpk_v1.local
     volumes:
       - .:/work
       - node-modules:/work/node_modules

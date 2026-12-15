@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 .secrets/
 /amplify.local.json
+
+# backend-only folder for the local stack (scripts/local-backend.sh)
+.local-backend/

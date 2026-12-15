@@ -1,0 +1,107 @@
+// Where an object stands in tonight's sky over Mexico City.
+// Fixed objects (stars, constellations) use their J2000 coordinates: good to about a degree,
+// enough to say "high in the east at 9 pm". The Moon and planets move against the stars, so
+// their coordinates for each moment come from astronomy-engine, loaded only when needed.
+
+const LAT = 19.43; // Zócalo, CDMX. Every borough is within ~0.3°, which changes nothing here.
+const LON = -99.13;
+const UTC_OFFSET = -6; // Mexico dropped daylight saving in 2022: CDMX is UTC-6 all year.
+
+// Evening window we recommend for families: 7 pm to 11:30 pm, every half hour.
+const EVENING_HOURS = [19, 19.5, 20, 20.5, 21, 21.5, 22, 22.5, 23, 23.5];
+const MIN_ALTITUDE = 20; // below this, buildings and haze usually hide it
+
+const rad = Math.PI / 180;
+
+export interface SkyPosition {
+  alt: number; // degrees above the horizon
+  az: number; // degrees from north, clockwise (90 = east)
+}
+
+/** Altitude and azimuth of an object (J2000 RA in hours, Dec in degrees) at a moment. */
+export function position(ra: number, dec: number, when: Date): SkyPosition {
+  const days = (when.getTime() - Date.UTC(2000, 0, 1, 12)) / 86_400_000;
+  const gmst = 18.697374558 + 24.06570982441908 * days; // sidereal time at Greenwich, hours
+  const lst = (((gmst + LON / 15) % 24) + 24) % 24;
+  const ha = (lst - ra) * 15 * rad; // hour angle
+  const [phi, delta] = [LAT * rad, dec * rad];
+
+  const sinAlt = Math.sin(phi) * Math.sin(delta) + Math.cos(phi) * Math.cos(delta) * Math.cos(ha);
+  const alt = Math.asin(sinAlt);
+  const az = Math.atan2(
+    -Math.sin(ha) * Math.cos(delta),
+    Math.sin(delta) * Math.cos(phi) - Math.cos(delta) * Math.sin(phi) * Math.cos(ha),
+  );
+  return { alt: alt / rad, az: ((az / rad) + 360) % 360 };
+}
+
+export interface Tonight {
+  visible: boolean;
+  hour: number; // local hour of the best moment, e.g. 21.5 = 9:30 pm
+  alt: number;
+  az: number;
+}
+
+type Coords = (when: Date) => { ra: number; dec: number };
+
+export type SkyObject =
+  | { kind: 'fixed'; ra: number; dec: number }
+  | { kind: 'body'; body: 'Moon' | 'Mars' | 'Jupiter' | 'Saturn' | 'Venus' };
+
+/** Only the fields the calculation needs, so pages send the browser nothing else. */
+export function skyObject(o: SkyObject): SkyObject {
+  return o.kind === 'fixed' ? { kind: 'fixed', ra: o.ra, dec: o.dec } : { kind: 'body', body: o.body };
+}
+
+const MIN_MOON_LIT = 0.1; // a Moon less than 10% lit is a thin sliver near the Sun: skip it
+
+/** The best moment of this evening (CDMX) to see the object, and whether it is up at all. */
+export async function tonightFor(obj: SkyObject, now = new Date()): Promise<Tonight> {
+  if (obj.kind === 'fixed') return tonight(() => obj, now);
+
+  const A = await import('astronomy-engine');
+  const observer = new A.Observer(LAT, LON, 2240); // CDMX is ~2,240 m above sea level
+  // Coordinates of date, as seen from CDMX (the Moon is close enough for that to matter).
+  const best = tonight((when) => A.Equator(obj.body as any, when, observer, true, true), now);
+  if (obj.body === 'Moon' && best.visible) {
+    const when = eveningMoment(now, best.hour);
+    best.visible = A.Illumination(A.Body.Moon, when).phase_fraction >= MIN_MOON_LIT;
+  }
+  return best;
+}
+
+// Local evening date: after midnight (before 6 am) it is still last night.
+function eveningDate(now: Date): [number, number, number] {
+  const local = new Date(now.getTime() + UTC_OFFSET * 3_600_000);
+  if (local.getUTCHours() < 6) local.setUTCDate(local.getUTCDate() - 1);
+  return [local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()];
+}
+
+function eveningMoment(now: Date, hour: number): Date {
+  const [y, m, d] = eveningDate(now);
+  return new Date(Date.UTC(y, m, d) + (hour - UTC_OFFSET) * 3_600_000);
+}
+
+function tonight(coords: Coords, now: Date): Tonight {
+  let best: Tonight = { visible: false, hour: EVENING_HOURS[0], alt: -90, az: 0 };
+  for (const hour of EVENING_HOURS) {
+    const when = eveningMoment(now, hour);
+    const { ra, dec } = coords(when);
+    const p = position(ra, dec, when);
+    if (p.alt > best.alt) best = { visible: false, hour, ...p };
+  }
+  best.visible = best.alt >= MIN_ALTITUDE;
+  return best;
+}
+
+const DIRECTIONS = ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste'];
+
+/** "hacia el este, a media altura, a las 9:30 de la noche" */
+export function describe(t: Tonight): string {
+  const dir = DIRECTIONS[Math.round(t.az / 45) % 8];
+  const height =
+    t.alt >= 70 ? 'muy alto, casi sobre tu cabeza' : t.alt >= 40 ? 'a media altura' : 'bajito sobre el horizonte';
+  const h = Math.floor(t.hour);
+  const time = `${h - 12}:${t.hour % 1 ? '30' : '00'} de la noche`;
+  return t.alt >= 70 ? `${height}, a las ${time}` : `hacia el ${dir}, ${height}, a las ${time}`;
+}

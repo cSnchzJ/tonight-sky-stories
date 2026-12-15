@@ -1,24 +1,189 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import { BOROUGHS, INTERESTS, LEVELS } from '../lib/form';
+import { skyObject } from '../lib/sky';
 
-// Temporary home: a plain list of stories until the form (level, borough, interest) exists.
 const stories = (await getCollection('stories')).sort((a, b) => a.id.localeCompare(b.id));
+const objects = await getCollection('objects');
+
+// What the browser needs to pick tonight's object and a story for it. Small: one line per item.
+// Only objects with at least one story: recommending something we can't tell a story about
+// would break the promise of the page. The rest of the catalog waits for its stories.
+const withStory = new Set(stories.map((s) => s.data.object.id));
+const skyData = {
+  objects: objects
+    .filter((o) => withStory.has(o.id))
+    .map((o) => ({ id: o.id, name: o.data.name, interest: o.data.interest, sky: skyObject(o.data) })),
+  stories: stories.map((s) => ({ id: s.id, object: s.data.object.id, level: s.data.level })),
+};
 ---
 
-<Base title="Historias del cielo de esta noche">
-  <h1>Historias del cielo de esta noche</h1>
-  <ul>
-    {stories.map((s) => (
-      <li>
-        <a href={`/historias/${s.id}/`}>{s.data.title}</a>
-        <span class="meta"> · {s.data.culture} · {s.data.level} años</span>
-      </li>
-    ))}
-  </ul>
+<Base title="¿Qué hay en el cielo esta noche?">
+  <h1>¿Qué hay en el cielo esta noche?</h1>
+  <p class="lead">
+    Elige tres cosas y te decimos algo que puedes ver hoy desde donde estás, con una historia de cómo lo veían
+    otras culturas. No pedimos tu nombre ni ningún dato personal.
+  </p>
+
+  <form id="sky-form">
+    <fieldset>
+      <legend>¿Cuántos años tienes?</legend>
+      <div class="pills">
+        {LEVELS.map((o) => (
+          <label><input type="radio" name="level" value={o.value} required /><span>{o.label}</span></label>
+        ))}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>¿Qué te gustaría ver?</legend>
+      <div class="pills">
+        {INTERESTS.map((o) => (
+          <label><input type="radio" name="interest" value={o.value} required /><span>{o.label}</span></label>
+        ))}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend><label for="borough">¿Desde dónde vas a mirar?</label></legend>
+      <select id="borough" name="borough" required>
+        <option value="" selected disabled>Elige tu alcaldía</option>
+        {BOROUGHS.map((o) => <option value={o.value}>{o.label}</option>)}
+      </select>
+    </fieldset>
+
+    <button type="submit">Ver qué hay en el cielo</button>
+  </form>
+
+  <noscript><p>Para saber qué se ve esta noche, activa JavaScript. Abajo puedes leer todas las historias.</p></noscript>
+
+  <section id="result" hidden aria-live="polite">
+    <p class="note" id="result-note" hidden></p>
+    <h2 id="result-name"></h2>
+    <p id="result-where"></p>
+    <a id="result-link" class="cta" href="#">Leer su historia</a>
+  </section>
+
+  <details class="all">
+    <summary>Ver todas las historias</summary>
+    <ul>
+      {stories.map((s) => (
+        <li>
+          <a href={`/historias/${s.id}/`}>{s.data.title}</a>
+          <span class="meta"> · {s.data.culture} · {s.data.level} años</span>
+        </li>
+      ))}
+    </ul>
+  </details>
+
+  <script type="application/json" id="sky-data" set:html={JSON.stringify(skyData)} />
 </Base>
 
+<script>
+  import { describe, tonightFor, type SkyObject } from '../lib/sky';
+  import { track } from '../lib/events';
+  import { INTERESTS } from '../lib/form';
+
+  type Level = '8-12' | '13-18';
+  const data: {
+    objects: { id: string; name: string; interest: string; sky: SkyObject }[];
+    stories: { id: string; object: string; level: Level }[];
+  } = JSON.parse(document.getElementById('sky-data')!.textContent!);
+
+  const form = document.getElementById('sky-form') as HTMLFormElement;
+  const $ = (id: string) => document.getElementById(id)!;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const level = f.get('level') as Level;
+    const interest = f.get('interest') as string;
+    const borough = f.get('borough') as string;
+
+    track({ kind: 'form', level, interest, borough });
+
+    // Only objects that are up tonight, best placed first.
+    const placed = await Promise.all(data.objects.map(async (o) => ({ o, t: await tonightFor(o.sky) })));
+    const up = placed
+      .filter((x) => x.t.visible)
+      .sort((a, b) => b.t.alt - a.t.alt);
+    const match = up.find((x) => x.o.interest === interest);
+    const pick = match ?? up[0]; // nothing of that kind tonight: the best visible object instead
+
+    const note = $('result-note');
+    $('result').hidden = false;
+
+    if (!pick) {
+      note.hidden = true;
+      $('result-name').textContent = 'Esta noche no tenemos nada que recomendarte';
+      $('result-where').textContent = 'Ninguno de nuestros objetos está bien alto esta noche. Vuelve otro día.';
+      $('result-link').hidden = true;
+      return;
+    }
+
+    const wanted = INTERESTS.find((i) => i.value === interest)?.label ?? interest;
+    note.hidden = Boolean(match);
+    // Say what is true: we lack a story for that, not that it is missing from the sky.
+    note.textContent = `Todavía no tenemos una historia de ${wanted.toLowerCase()} para esta noche, así que te recomendamos esto, que sí está en el cielo:`;
+
+    // One story of that object for the chosen level; if there are several cultures, any of them.
+    const options = data.stories.filter((s) => s.object === pick.o.id && s.level === level);
+    const story = options[Math.floor(Math.random() * options.length)] ?? data.stories.find((s) => s.object === pick.o.id);
+
+    $('result-name').textContent = pick.o.name;
+    $('result-where').textContent = `Dónde mirar: ${describe(pick.t)}.`;
+    const link = $('result-link') as HTMLAnchorElement;
+    link.hidden = !story;
+    if (story) link.href = `/historias/${story.id}/`;
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+</script>
+
 <style>
+  .lead { color: var(--muted); }
+  fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; }
+  legend { font-weight: 700; margin-bottom: 0.6rem; padding: 0; }
+  .pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .pills label { position: relative; }
+  /* The radio stays in the page for keyboards and screen readers; the pill is what you see. */
+  .pills input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .pills span {
+    display: inline-block;
+    padding: 0.6rem 1rem;
+    border: 2px solid var(--muted);
+    border-radius: 999px;
+  }
+  .pills input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--sky); font-weight: 700; }
+  .pills input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 2px; }
+  select {
+    width: 100%;
+    padding: 0.75rem;
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 2px solid var(--muted);
+    border-radius: 0.5rem;
+  }
+  button[type='submit'], .cta {
+    display: block;
+    width: 100%;
+    padding: 1rem;
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    color: var(--sky);
+    background: var(--accent);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  #result { margin-top: 2rem; padding: 1.25rem; background: var(--panel); border-radius: 0.75rem; }
+  #result h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+  .note { color: var(--muted); font-size: 0.95rem; margin-top: 0; }
+  .all { margin-top: 2.5rem; color: var(--muted); }
+  .all summary { cursor: pointer; }
   .meta { color: var(--muted); font-size: 0.9rem; }
   li { margin-bottom: 0.75rem; }
 </style>

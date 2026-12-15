@@ -3,7 +3,6 @@ title: La noche en que el mundo podía apagarse
 object: pleyades
 culture: Mexica
 level: "8-12"
-interest: stars
 sources:
   - title: Códice Florentino (Historia general de las cosas de Nueva España), edición digital del Getty
     author: Bernardino de Sahagún y colaboradores nahuas

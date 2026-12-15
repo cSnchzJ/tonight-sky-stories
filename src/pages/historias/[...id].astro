@@ -1,6 +1,7 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { getCollection, getEntry, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import { skyObject } from '../../lib/sky';
 
 // One static page per story: /historias/pleyades/mexica-8-12/
 export async function getStaticPaths() {
@@ -11,6 +12,7 @@ export async function getStaticPaths() {
 const { story } = Astro.props;
 const { Content } = await render(story);
 const { title, culture, level, sources, claims, audio } = story.data;
+const object = (await getEntry(story.data.object))!; // the reference is checked at build
 ---
 
 <Base title={title}>
@@ -22,6 +24,19 @@ const { title, culture, level, sources, claims, audio } = story.data;
   <article>
     <Content />
   </article>
+
+  <!-- Where to look tonight: computed in the browser, because the static page doesn't know the date. -->
+  <section class="tonight" data-sky={JSON.stringify(skyObject(object.data))}>
+    <h2>Sal a buscar: {object.data.name}</h2>
+    <p>{object.data.look}</p>
+    <p class="tonight-where" hidden></p>
+  </section>
+
+  <!-- The main metric: someone went outside and found it. -->
+  <div class="found" data-story={story.id} data-level={level}>
+    <button type="button" id="found">¡Lo encontré!</button>
+    <p class="found-done" hidden>¡Bien hecho! Ya viste lo mismo que vieron ellos.</p>
+  </div>
 
   <!-- <details> opens and closes without JavaScript, so it works on any phone. -->
   <details>
@@ -52,7 +67,56 @@ const { title, culture, level, sources, claims, audio } = story.data;
   </details>
 </Base>
 
+<script>
+  import { track } from '../../lib/events';
+  import { describe, tonightFor } from '../../lib/sky';
+
+  const sky = document.querySelector<HTMLElement>('.tonight')!;
+  const where = sky.querySelector<HTMLElement>('.tonight-where')!;
+  tonightFor(JSON.parse(sky.dataset.sky!)).then((t) => {
+    where.textContent = t.visible
+      ? `Dónde mirar esta noche: ${describe(t)}.`
+      : 'Esta noche no se ve bien desde la ciudad. Guarda la historia para otra noche.';
+    where.hidden = false;
+  });
+
+  const box = document.querySelector<HTMLElement>('.found')!;
+  const story_id = box.dataset.story!;
+  const level = box.dataset.level as '8-12' | '13-18';
+
+  track({ kind: 'story_open', story_id, level });
+
+  const button = box.querySelector<HTMLButtonElement>('#found')!;
+  button.addEventListener(
+    'click',
+    () => {
+      track({ kind: 'found', story_id, level });
+      button.hidden = true;
+      box.querySelector<HTMLElement>('.found-done')!.hidden = false;
+    },
+    { once: true }, // one tap, one count
+  );
+</script>
+
 <style>
+  .tonight { margin-top: 2rem; padding: 1rem 1.25rem; background: var(--panel); border-radius: 0.75rem; }
+  .tonight h2 { margin: 0 0 0.5rem; font-size: 1.2rem; color: var(--accent); }
+  .tonight p { margin: 0.4rem 0; }
+  .tonight-where { font-weight: 600; }
+  .found { margin: 2rem 0 0; text-align: center; }
+  #found {
+    width: 100%;
+    padding: 1rem;
+    font: inherit;
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: var(--sky);
+    background: var(--accent);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .found-done { font-weight: 600; color: var(--accent); }
   .meta { color: var(--muted); font-size: 0.9rem; margin: 0; text-transform: uppercase; letter-spacing: 0.05em; }
   audio { width: 100%; margin-bottom: 1rem; }
   details {

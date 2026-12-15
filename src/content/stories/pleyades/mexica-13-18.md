@@ -3,7 +3,6 @@ title: "Atar los años: el reloj de estrellas del Fuego Nuevo"
 object: pleyades
 culture: Mexica
 level: "13-18"
-interest: stars
 sources:
   - title: Códice Florentino (Historia general de las cosas de Nueva España), edición digital del Getty
     author: Bernardino de Sahagún y colaboradores nahuas

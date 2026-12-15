@@ -1,5 +1,5 @@
-import { defineCollection } from 'astro:content';
-import { glob } from 'astro/loaders';
+import { defineCollection, reference } from 'astro:content';
+import { file, glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
 // One Markdown file per story: src/content/stories/<object>/<culture>-<level>.md
@@ -10,10 +10,9 @@ const stories = defineCollection({
   schema: z.object({
     // What the visitor sees and how the form finds the story.
     title: z.string().min(1),
-    object: z.string().regex(/^[a-z0-9-]+$/), // sky object id, e.g. "jupiter", "orion"
+    object: reference('objects'), // must exist in src/data/objects.json, or the build fails
     culture: z.string().min(1), // e.g. "Mexica", "Greek", "Maori"
     level: z.enum(['8-12', '13-18']),
-    interest: z.enum(['moon', 'planets', 'stars', 'constellations']),
 
     // Where the story comes from. At least one source, or the build fails.
     sources: z
@@ -48,4 +47,31 @@ const stories = defineCollection({
   }),
 });
 
-export const collections = { stories };
+// The sky objects. Two kinds:
+// - fixed: stars and constellations, with J2000 coordinates and where they come from;
+// - body: the Moon and planets, which move, so their position is computed for each date
+//   by astronomy-engine (accurate to about an arcminute against JPL ephemerides).
+const common = {
+  name: z.string().min(1),
+  interest: z.enum(['moon', 'planets', 'stars', 'constellations']),
+  look: z.string().min(1), // what to look for, in our own words
+};
+const objects = defineCollection({
+  loader: file('src/data/objects.json'),
+  schema: z.discriminatedUnion('kind', [
+    z.object({
+      ...common,
+      kind: z.literal('fixed'),
+      ra: z.number().min(0).max(24), // right ascension, hours
+      dec: z.number().min(-90).max(90), // declination, degrees
+      source: z.object({ title: z.string().min(1), url: z.url() }),
+    }),
+    z.object({
+      ...common,
+      kind: z.literal('body'),
+      body: z.enum(['Moon', 'Mars', 'Jupiter', 'Saturn', 'Venus']),
+    }),
+  ]),
+});
+
+export const collections = { stories, objects };

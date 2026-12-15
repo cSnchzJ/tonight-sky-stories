@@ -1,0 +1,94 @@
+[
+  {
+    "id": "luna",
+    "name": "La Luna",
+    "interest": "moon",
+    "kind": "body",
+    "body": "Moon",
+    "look": "Lo más brillante del cielo de noche. Fíjate en su forma: cada noche cambia un poco."
+  },
+  {
+    "id": "jupiter",
+    "name": "Júpiter",
+    "interest": "planets",
+    "kind": "body",
+    "body": "Jupiter",
+    "look": "Un punto muy brillante que no parpadea, de luz blanca y firme. Con binoculares se ven hasta cuatro lunitas en fila."
+  },
+  {
+    "id": "marte",
+    "name": "Marte",
+    "interest": "planets",
+    "kind": "body",
+    "body": "Mars",
+    "look": "Un punto de color naranja rojizo que casi no parpadea."
+  },
+  {
+    "id": "saturno",
+    "name": "Saturno",
+    "interest": "planets",
+    "kind": "body",
+    "body": "Saturn",
+    "look": "Un punto amarillento y tranquilo, menos brillante que Júpiter. Sus anillos solo se ven con telescopio."
+  },
+  {
+    "id": "pleyades",
+    "name": "Las Pléyades",
+    "interest": "stars",
+    "kind": "fixed",
+    "ra": 3.7833,
+    "dec": 24.1167,
+    "look": "Un grupito de estrellas muy juntas, como una cucharita diminuta. A simple vista se cuentan unas seis; con cielo oscuro, más.",
+    "source": { "title": "Messier 45, SEDS Messier Database", "url": "http://www.messier.seds.org/m/m045.html" }
+  },
+  {
+    "id": "sirio",
+    "name": "Sirio",
+    "interest": "stars",
+    "kind": "fixed",
+    "ra": 6.75248,
+    "dec": -16.7161,
+    "look": "La estrella más brillante de la noche. Cerca del horizonte parpadea en colores.",
+    "source": { "title": "Sirius (coordenadas Hipparcos, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Sirius" }
+  },
+  {
+    "id": "aldebaran",
+    "name": "Aldebarán",
+    "interest": "stars",
+    "kind": "fixed",
+    "ra": 4.59868,
+    "dec": 16.5093,
+    "look": "Una estrella anaranjada y brillante, cerca de las Pléyades, en la punta de una 'V' de estrellas.",
+    "source": { "title": "Aldebaran (coordenadas Hipparcos, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Aldebaran" }
+  },
+  {
+    "id": "orion",
+    "name": "Orión",
+    "interest": "constellations",
+    "kind": "fixed",
+    "ra": 5.60356,
+    "dec": -1.20192,
+    "look": "Busca tres estrellas en fila, muy parejas: el cinturón. A los lados hay cuatro estrellas brillantes que forman un rectángulo.",
+    "source": { "title": "Alnilam, centro del cinturón (coordenadas Hipparcos, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Epsilon_Orionis" }
+  },
+  {
+    "id": "geminis",
+    "name": "Géminis",
+    "interest": "constellations",
+    "kind": "fixed",
+    "ra": 7.75526,
+    "dec": 28.0262,
+    "look": "Dos estrellas brillantes juntas, como gemelas: Cástor y Pólux. Pólux es la más brillante y algo anaranjada.",
+    "source": { "title": "Pollux (coordenadas, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Pollux_(star)" }
+  },
+  {
+    "id": "casiopea",
+    "name": "Casiopea",
+    "interest": "constellations",
+    "kind": "fixed",
+    "ra": 0.94514,
+    "dec": 60.7167,
+    "look": "Cinco estrellas que forman una 'W' o una 'M', según la hora, hacia el norte.",
+    "source": { "title": "Gamma Cassiopeiae, centro de la W (coordenadas, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Gamma_Cassiopeiae" }
+  }
+]
