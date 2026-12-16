@@ -106,3 +106,14 @@ export function describe(t: Tonight): string {
   const time = `${h - 12}:${t.hour % 1 ? '30' : '00'} de la noche`;
   return t.alt >= 70 ? `${height}, a las ${time}` : `hacia el ${dir}, ${height}, a las ${time}`;
 }
+
+/** "9:30 de la noche", "1:10 de la madrugada": the CDMX clock time of a moment, in words. */
+export function clockLabel(when: Date): string {
+  const local = new Date(when.getTime() + UTC_OFFSET * 3_600_000);
+  const h = local.getUTCHours();
+  const m = String(local.getUTCMinutes()).padStart(2, '0');
+  if (h >= 19 || h === 0) return `${h === 0 ? 12 : h - 12}:${m} de la noche`;
+  if (h < 6) return `${h}:${m} de la madrugada`;
+  if (h < 12) return `${h}:${m} de la mañana`;
+  return `${h === 12 ? 12 : h - 12}:${m} de la tarde`;
+}

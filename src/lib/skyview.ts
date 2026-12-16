@@ -27,6 +27,8 @@ export interface SkyViewOptions {
   /** hero: objects you can tap (they get a halo), and what to do when one is tapped. */
   targets?: { id: string; focus: Focus }[];
   onPick?: (id: string) => void;
+  /** Called with the moment drawn, at the start and whenever it changes. */
+  onTime?: (when: Date) => void;
 }
 
 /** The moment to draw: now if it is night in CDMX, else 9 pm tonight. */
@@ -61,6 +63,12 @@ function starColor(bv: number): string {
   const t = Math.min(1, Math.max(0, (bv - b0) / (b1 - b0)));
   const m = (x: number, y: number) => Math.round(x + (y - x) * t);
   return `${m(r0, r1)},${m(g0, g1)},${m(l0, l1)}`;
+}
+
+/** Blend two #rrggbb colours. */
+function mix(a: string, b: string, t: number): string {
+  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `rgb(${[0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t)).join(',')})`;
 }
 
 // ---------------------------------------------------------------- the horizon of CDMX
@@ -132,6 +140,8 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
   let focus = opts.focus;
   let az0 = opts.startAz ?? 110;
   let lift = 0; // hero: degrees the view tilts up so a high object clears the title
+  let city = 1; // city lights, 0 (all out, as on the night of the New Fire) to 1
+  let sunAlt = -90; // degrees; between 0 and -18 the sky still holds the Sun's light (twilight)
   let bodies: BodyPos[] = [];
   let focusPos: { alt: number; az: number } | null = null;
   const targets = opts.targets ?? [];
@@ -190,6 +200,7 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
       return { alt: h.altitude, az: h.azimuth };
     };
     const sun = hz('Sun');
+    sunAlt = sun.alt;
     bodies = (['Venus', 'Mars', 'Jupiter', 'Saturn', 'Moon'] as Body[]).map((body) => ({
       body,
       ...hz(body),
@@ -213,13 +224,22 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     focusPos = b ? { alt: b.alt, az: b.az } : null;
   }
 
+  /** 0 at full night (Sun 18° or more below the horizon), 1 at sunset. */
+  function dusk() {
+    return Math.min(1, Math.max(0, (sunAlt + 18) / 18)) ** 1.5;
+  }
+
   // ---------------------------------------------------------------- sizing
 
   let W = 0, H = 0, dpr = 1;
+  let inset = 0; // pixels covered by a side panel on the right; the sky centres on what's left
+  // Horizontal field of view. On a big screen a narrower one makes the constellations big,
+  // like a planetarium dome, instead of a far-away strip.
+  const fovDeg = () => (opts.mode === 'hero' ? (W < 600 ? 100 : W < 960 ? 110 : 90) : W < 600 ? 70 : 80);
   function view(): View {
-    const fov = (opts.mode === 'hero' ? (W < 600 ? 100 : 120) : W < 600 ? 70 : 90) * rad;
-    const scale = W / 2 / (2 * Math.tan(fov / 4));
-    const cx = W / 2, cy = H / 2;
+    const fov = fovDeg() * rad;
+    const scale = (W - inset) / 2 / (2 * Math.tan(fov / 4));
+    const cx = (W - inset) / 2, cy = H / 2;
     // alt0 that puts the horizon (straight ahead) at a given fraction of the height
     const altFor = (frac: number) => (2 * Math.atan((frac * H - cy) / (2 * scale))) / rad;
     const alt0 = opts.mode === 'hero' || !focusPos ? altFor(0.8) + lift : Math.max(focusPos.alt, altFor(0.86));
@@ -265,10 +285,12 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     // Sky: deep blue overhead to the city's warm glow at the horizon.
     const hy = v.cy + 2 * Math.tan((v.alt0 * rad) / 2) * v.scale;
     const g = c.createLinearGradient(0, 0, 0, Math.max(hy, 1));
-    g.addColorStop(0, '#03050f');
-    g.addColorStop(0.55, '#0a1230');
-    g.addColorStop(0.85, '#1b2050');
-    g.addColorStop(1, '#3a2a4a');
+    // Twilight: until the Sun is 18° below the horizon the sky keeps some of its light.
+    const tw = dusk();
+    g.addColorStop(0, mix('#03050f', '#1c3366', tw));
+    g.addColorStop(0.55, mix('#0a1230', '#35508c', tw));
+    g.addColorStop(0.85, mix('#1b2050', '#7a6a9a', tw));
+    g.addColorStop(1, mix('#3a2a4a', '#e0855a', tw));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
 
@@ -347,7 +369,8 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
       // Near the horizon the air dims and reddens starlight, and stars twinkle more.
       const ext = alt < 15 ? 0.35 + (0.65 * Math.max(alt, 0)) / 15 : 1;
       const tw = reduced ? 1 : 1 - (alt < 30 ? 0.35 : 0.18) * (0.5 + 0.5 * Math.sin(t * 0.003 + twinkle[i]));
-      const a = a0 * ext * tw;
+      // In twilight the faint stars are drowned first; the brightest come out while it's still blue.
+      const a = a0 * ext * tw * Math.max(0, 1 - dusk() * (0.5 + 0.35 * Math.max(mag, 0)));
       const rgb = starRGB[i];
       if (mag < 1.6) {
         const halo = ctx.createRadialGradient(xy[0], xy[1], 0, xy[0], xy[1], r * 5);
@@ -460,7 +483,7 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     // The city's glow, following the curve of the horizon.
     ctx.lineCap = 'round';
     for (let alt = 14; alt >= 0; alt -= 2) {
-      ctx.strokeStyle = `rgba(255,150,90,${0.05 * (1 - alt / 14) ** 2})`;
+      ctx.strokeStyle = `rgba(255,150,90,${0.05 * (0.2 + 0.8 * city) * (1 - alt / 14) ** 2})`;
       ctx.lineWidth = 2 * v.scale * Math.tan(rad);
       ctx.beginPath();
       polyline(ctx, P, Array.from({ length: 73 }, (_, i) => ({ alt, az: v.az0 - 180 + i * 5 })), -90);
@@ -489,11 +512,11 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
       if (Math.abs(((b.az - v.az0 + 540) % 360) - 180) > 100) continue;
       const h = b.h * EXAGGERATE * 0.7;
       fill([{ az: b.az, alt: -3 }, { az: b.az, alt: h }, { az: b.az + b.w, alt: h }, { az: b.az + b.w, alt: -3 }], '#070914');
-      // A few lit windows.
+      // Lit windows. Each has its own threshold, so they go out (and come back) one by one.
       let s = b.lit;
       for (let k = 0; k < 4; k++) {
         s = (s * 9301 + 49297) % 233280;
-        if (s % 3) continue;
+        if (s % 2 || (s % 1000) / 1000 >= city) continue;
         const xy = P((h * (s % 97)) / 110, b.az + (b.w * (s % 89)) / 100, -90);
         if (!xy) continue;
         ctx.fillStyle = 'rgba(255,200,120,0.55)';
@@ -635,7 +658,7 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     }
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; // still a tap
     drag.moved = true;
-    const degPerPx = (W < 600 ? 100 : 120) / W;
+    const degPerPx = fovDeg() / (W - inset);
     az0 = (drag.az - (e.clientX - drag.x) * degPerPx + 360) % 360;
     moving = true;
     dirty = true;
@@ -660,6 +683,7 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
   computeTargets();
   computeFocus();
   resize();
+  opts.onTime?.(when);
   if (opts.mode === 'object' && focusPos) az0 = focusPos.az;
   kick();
   // Fonts and planets arrive a moment later; redraw when they do.
@@ -673,6 +697,53 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
   });
 
   return {
+    /** Leave `px` on the right for a side panel (0 to give the whole width back). */
+    setInset(px: number) {
+      const from = inset, start = performance.now();
+      const step = (t: number) => {
+        const k = Math.min(1, (t - start) / 400);
+        inset = from + (px - from) * (1 - (1 - k) ** 3);
+        dirty = true;
+        frame(t);
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      setTimeout(() => { inset = px; dirty = true; kick(); }, 450); // in case frames don't come
+    },
+    /** Turn the city's lights to `to` (0-1) over `ms`, window by window. */
+    fadeCity(to: number, ms: number): Promise<void> {
+      const from = city;
+      const start = performance.now();
+      return new Promise((done) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          city = to;
+          dirty = true;
+          kick();
+          done();
+        };
+        const step = (t: number) => {
+          if (finished) return;
+          const k = ms ? Math.min(1, (t - start) / ms) : 1;
+          city = from + (to - from) * k;
+          frame(t);
+          if (k < 1) requestAnimationFrame(step);
+          else finish();
+        };
+        requestAnimationFrame(step);
+        // A page in the background gets few or no animation frames: never wait on them alone.
+        setTimeout(finish, ms + 100);
+      });
+    },
+    /** Where a tappable object is on screen right now (viewport pixels), if it is visible. */
+    screenPos(id: string): { x: number; y: number } | null {
+      const h = hits.find((x) => x.id === id);
+      if (!h) return null;
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + h.x, y: r.top + h.y };
+    },
     /** Turn smoothly towards an object and mark it. */
     async focus(f: Focus) {
       focus = f;
@@ -694,6 +765,7 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     /** Draw another moment (e.g. the best hour tonight for an object). */
     async setTime(d: Date) {
       when = d;
+      opts.onTime?.(d);
       computeFixed();
       await computeBodies();
       computeTargets();

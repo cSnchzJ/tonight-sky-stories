@@ -26,10 +26,53 @@ const focus: Focus =
 const others = all.filter((s) => s.data.object.id === object.id && s.data.level === level && s.id !== story.id);
 ---
 
-<Base title={title}>
-  <SkyView mode="object" focus={focus}>
-    <a class="back" href="/">← El cielo de esta noche</a>
-  </SkyView>
+<Base title={title} wide>
+  <!-- On a phone: sky, story, then "Sal a buscar". On a computer: the sky and "Sal a buscar"
+       stay fixed on the left while you read on the right. -->
+  <div class="layout">
+  <aside class="aside">
+    <SkyView mode="object" focus={focus}>
+      <a class="back" href="/">← El cielo de esta noche</a>
+    </SkyView>
+
+    <!-- Where to look tonight: computed in the browser, because the static page doesn't know the date. -->
+    <section class="tonight" data-sky={JSON.stringify(skyObject(o))}>
+      <p class="kicker">Sal a buscar</p>
+      <h2>{o.name}</h2>
+      <p>{o.look}</p>
+      <p class="tonight-where" hidden></p>
+
+      <!-- On a computer: take it outside. The same story on your phone, counted as channel "qr". -->
+      <div class="qr" hidden>
+        <div class="qr-code" role="img" aria-label="Código QR de esta historia"></div>
+        <p><strong>Llévalo afuera.</strong> Escanéalo con tu teléfono y sal a buscarlo con la historia en la mano.</p>
+      </div>
+
+      <!-- The main metric: someone went outside and found it. -->
+      <div class="found" data-story={story.id} data-level={level}>
+        <button type="button" id="found">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 9.4 21.5 12l-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6z" fill="currentColor" /></svg>
+          ¡Lo encontré!
+        </button>
+        <div class="found-done" hidden>
+          <p class="found-yes">¡Bien hecho! Ya viste lo mismo que vieron ellos.</p>
+          <!-- Optional, after the fact: where they really were. No other question is asked. -->
+          <form class="where-form" id="where-form">
+            <label for="borough">¿Desde dónde lo viste?</label>
+            <select id="borough" name="borough" required>
+              <option value="" selected disabled>Elige tu alcaldía</option>
+              {BOROUGHS.map((b) => <option value={b.value}>{b.label}</option>)}
+            </select>
+            <div class="where-actions">
+              <button type="submit" class="where-send">Listo</button>
+              <button type="button" class="where-skip" id="where-skip">Prefiero no decir</button>
+            </div>
+          </form>
+          <p class="where-thanks" hidden>¡Gracias! Así sabemos desde dónde se ve el cielo de la ciudad.</p>
+        </div>
+      </div>
+    </section>
+  </aside>
 
   <header class="head">
     <p class="kicker"><InterestIcon name={o.interest} /> {o.name} · {culture[0].toUpperCase() + culture.slice(1)} · {level} años</p>
@@ -42,37 +85,6 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
     <Content />
   </article>
 
-  <!-- Where to look tonight: computed in the browser, because the static page doesn't know the date. -->
-  <section class="tonight" data-sky={JSON.stringify(skyObject(o))}>
-    <p class="kicker">Sal a buscar</p>
-    <h2>{o.name}</h2>
-    <p>{o.look}</p>
-    <p class="tonight-where" hidden></p>
-
-    <!-- The main metric: someone went outside and found it. -->
-    <div class="found" data-story={story.id} data-level={level}>
-      <button type="button" id="found">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 9.4 21.5 12l-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6z" fill="currentColor" /></svg>
-        ¡Lo encontré!
-      </button>
-      <div class="found-done" hidden>
-        <p class="found-yes">¡Bien hecho! Ya viste lo mismo que vieron ellos.</p>
-        <!-- Optional, after the fact: where they really were. No other question is asked. -->
-        <form class="where-form" id="where-form">
-          <label for="borough">¿Desde dónde lo viste?</label>
-          <select id="borough" name="borough" required>
-            <option value="" selected disabled>Elige tu alcaldía</option>
-            {BOROUGHS.map((b) => <option value={b.value}>{b.label}</option>)}
-          </select>
-          <div class="where-actions">
-            <button type="submit" class="where-send">Listo</button>
-            <button type="button" class="where-skip" id="where-skip">Prefiero no decir</button>
-          </div>
-        </form>
-        <p class="where-thanks" hidden>¡Gracias! Así sabemos desde dónde se ve el cielo de la ciudad.</p>
-      </div>
-    </div>
-  </section>
 
   {others.length > 0 && (
     <nav class="others" aria-label="Otras culturas">
@@ -112,6 +124,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
       ))}
     </ul>
   </details>
+  </div>
 </Base>
 
 <script>
@@ -138,6 +151,24 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
       ? `Esta noche: ${describe(t)}`
       : 'Esta noche está demasiado bajo para verlo bien desde la ciudad';
   });
+
+  // On a computer, a QR code takes the story to the phone. Its library loads only there.
+  if (matchMedia('(min-width: 960px)').matches) {
+    import('qrcode-generator').then(({ default: qrcode }) => {
+      const qr = qrcode(0, 'M');
+      qr.addData(`${location.origin}${location.pathname}?src=qr`);
+      qr.make();
+      const n = qr.getModuleCount();
+      let d = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+      const box = document.querySelector<HTMLElement>('.qr')!;
+      // Dark on light, with a quiet zone: what every phone camera reads best.
+      box.querySelector('.qr-code')!.innerHTML =
+        `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges" aria-hidden="true">` +
+        `<rect x="-3" y="-3" width="${n + 6}" height="${n + 6}" fill="#efe9dc"/><path d="${d}" fill="#0a1230"/></svg>`;
+      box.hidden = false;
+    });
+  }
 
   const box = document.querySelector<HTMLElement>('.found')!;
   const story_id = box.dataset.story!;
@@ -186,6 +217,56 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
     background: rgba(3, 5, 15, 0.6);
     border: 1px solid var(--line);
     border-radius: 999px;
+  }
+  /* Phone: one column, in reading order. The aside's children join it. */
+  .layout { display: flex; flex-direction: column; }
+  .aside { display: contents; }
+  .aside > :global(figure) { order: 0; }
+  .head { order: 1; }
+  audio { order: 2; }
+  .story { order: 3; }
+  .tonight { order: 4; }
+  .others { order: 5; }
+  details { order: 6; }
+  .qr[hidden] { display: none; }
+  .qr { display: flex; gap: var(--s4); align-items: center; margin: var(--s4) 0 0; }
+  .qr-code { flex: none; width: 112px; height: 112px; }
+  .qr-code :global(svg) { display: block; width: 100%; height: 100%; border-radius: 6px; }
+  .qr p { margin: 0; font-size: 0.95rem; color: var(--muted); }
+  .qr strong { color: var(--text); }
+
+  /* Computer: sky and "Sal a buscar" fixed on the left, the story on the right. */
+  @media (min-width: 960px) {
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 38rem);
+      column-gap: 4rem;
+      align-items: start;
+      padding-top: var(--s5);
+    }
+    .aside {
+      display: block;
+      grid-column: 1;
+      grid-row: 1 / span 10;
+      position: sticky;
+      top: var(--s5);
+      /* Always whole on screen: if a short laptop can't fit it, it scrolls on its own. */
+      max-height: calc(100vh - 2 * var(--s5));
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .layout > :not(.aside) { grid-column: 2; }
+    .aside :global(figure.sky) {
+      width: 100%;
+      margin: 0;
+      height: min(44vh, 460px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .aside .tonight { margin-top: var(--s4); }
+    .layout .head { margin-top: 0; }
+    .head h1 { font-size: 2.6rem; }
   }
   .head { margin-top: var(--s5); }
   .head .kicker { display: flex; align-items: center; gap: var(--s2); }

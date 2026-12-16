@@ -1,0 +1,85 @@
+/* Overlay for the cinematic reveals (reveal.ts). The sky stays visible behind it. */
+.reveal-wrap {
+  --amate-top: max(11rem, 26vh); /* below the title, above the city's horizon */
+  --amate-w: min(88vw, 440px);
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: linear-gradient(rgba(3, 5, 15, 0.1), rgba(3, 5, 15, 0.45));
+  cursor: pointer;
+}
+.reveal { position: absolute; inset: 0; }
+.reveal-skip {
+  position: absolute;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  font: italic 500 1rem/1 var(--font-display);
+  color: var(--muted);
+  background: rgba(3, 5, 15, 0.6);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.reveal-label {
+  position: absolute;
+  left: var(--amate-cx, 50%);
+  translate: -50% 0;
+  white-space: nowrap;
+  top: calc(var(--amate-top) + var(--amate-w) * 170 / 400 + 1rem);
+  margin: 0;
+  text-align: center;
+  font: italic 600 1.4rem/1 var(--font-display);
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(3, 5, 15, 0.9);
+  animation: reveal-label 0.6s 0.9s both;
+}
+@keyframes reveal-label { from { opacity: 0; transform: translateY(6px); } }
+
+/* Amate: bark paper, warm brown with fibres running both ways. */
+.amate {
+  position: absolute;
+  top: var(--amate-top);
+  left: var(--amate-cx, 50%);
+  width: var(--amate-w);
+  aspect-ratio: 400 / 170;
+  transform: translate(-50%, 0);
+  filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.6));
+}
+.amate-panels { display: flex; height: 100%; perspective: 900px; }
+.amate-panel {
+  flex: 1;
+  transform-origin: left center;
+  background-color: #b98d58;
+  background-image:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.07)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7 0.05' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.32 0 0 0 0 0.22 0 0 0 0 0.11 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04 0.6' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.85 0 0 0 0 0.68 0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  box-shadow: inset 0 0 0 1px rgba(60, 35, 15, 0.35);
+}
+.amate-panel:nth-child(even) { background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.12)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7 0.05' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.32 0 0 0 0 0.22 0 0 0 0 0.11 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"); }
+
+.amate-ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.amate-ink .ink { fill: none; stroke: #1d140c; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.amate-ink .ink.thin { stroke-width: 2; opacity: 0.7; }
+.amate-ink .ink.red { stroke: #a3241a; stroke-width: 3; }
+.amate-ink .dots circle { fill: #a3241a; transform-box: fill-box; transform-origin: center; transform: scale(0); }
+.amate-ink .fire { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; }
+.amate-ink .fire.lit path:first-child { animation: flicker 0.35s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes flicker { to { transform: scaleY(1.08) scaleX(0.94); } }
+
+.reveal-star {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffe2a8;
+  box-shadow: 0 0 10px 3px rgba(255, 214, 140, 0.8), 0 0 24px 8px rgba(242, 198, 109, 0.35);
+  pointer-events: none;
+}
+
+@media (min-width: 960px) {
+  .reveal-wrap { --amate-top: max(16rem, 30vh); --amate-w: min(48vw, 600px); }
+  .reveal-skip { bottom: 5.5rem; right: 2rem; } /* above the sky's clock */
+}

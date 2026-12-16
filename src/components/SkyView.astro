@@ -1,6 +1,8 @@
 ---
 // The illustrated sky of tonight over CDMX, full width. Drawn in the browser (the page is static
 // and doesn't know the date). Pages talk to it through the element: `el.sky.focus(...)`.
+// The cover (hero) also has a clock: the sky moves on its own minute by minute, and a slider
+// runs the night from 7 pm to 5 am.
 import type { Focus } from '../lib/skyview';
 
 interface Props {
@@ -16,25 +18,77 @@ const { mode, focus, targets } = Astro.props;
 <figure class:list={['sky', mode]} data-mode={mode} data-focus={focus ? JSON.stringify(focus) : undefined} data-targets={targets ? JSON.stringify(targets) : undefined}>
   <canvas role="img" aria-label="Mapa del cielo de esta noche sobre la Ciudad de México"></canvas>
   <div class="over"><slot /></div>
+  {mode === 'hero' && (
+    <div class="time">
+      <button type="button" class="now" hidden>Ahora</button>
+      <input type="range" class="hour" min="0" max="600" step="10" aria-label="Hora de la noche" />
+      <output class="hour-label"></output>
+    </div>
+  )}
   <figcaption class="caption"></figcaption>
 </figure>
 
 <script>
   import { createSkyView, skyMoment, type Focus } from '../lib/skyview';
+  import { clockLabel, eveningMoment } from '../lib/sky';
 
-  for (const el of document.querySelectorAll<HTMLElement & { sky?: unknown }>('figure.sky')) {
+  const NIGHT_START = 19; // the slider runs from 7 pm (0) to 5 am (600 minutes)
+
+  for (const el of document.querySelectorAll<HTMLElement & { sky?: ReturnType<typeof createSkyView> }>('figure.sky')) {
     const mode = el.dataset.mode as 'hero' | 'object';
     const focus: Focus | undefined = el.dataset.focus ? JSON.parse(el.dataset.focus) : undefined;
-    const { when, live } = skyMoment();
+    const { when, live: nightNow } = skyMoment();
     const targets = el.dataset.targets ? JSON.parse(el.dataset.targets) : undefined;
     const onPick = (id: string) => el.dispatchEvent(new CustomEvent('sky:pick', { detail: id }));
-    el.sky = createSkyView(el.querySelector('canvas')!, { mode, when, focus, targets, onPick });
+
+    // ---- the clock (hero only)
+    const range = el.querySelector<HTMLInputElement>('.hour');
+    const label = el.querySelector<HTMLOutputElement>('.hour-label');
+    const nowBtn = el.querySelector<HTMLButtonElement>('.now');
+    let live = nightNow; // following the real clock
+    const onTime = (d: Date) => {
+      if (!range || !label) return;
+      const start = eveningMoment(d, NIGHT_START).getTime();
+      range.value = String(Math.round((d.getTime() - start) / 60_000));
+      const text = clockLabel(d);
+      label.textContent = live ? `Ahora · ${text}` : text;
+      range.setAttribute('aria-valuetext', text);
+    };
+
+    el.sky = createSkyView(el.querySelector('canvas')!, { mode, when, focus, targets, onPick, onTime });
     el.dispatchEvent(new Event('sky:ready')); // page scripts may run before or after this one
-    if (mode === 'hero') {
-      el.querySelector('.caption')!.textContent = live
-        ? 'El cielo ahora sobre la Ciudad de México · toca lo que brilla, desliza para girar'
-        : 'Así se verá hoy a las 9 de la noche · toca lo que brilla, desliza para girar';
-    }
+    if (mode !== 'hero' || !range || !nowBtn) continue;
+
+    el.querySelector('.caption')!.textContent = 'Toca lo que brilla · arrastra el cielo para girar';
+
+    // Dragging the slider: draw that moment. Coalesced to one redraw per frame.
+    let pending: number | null = null;
+    range.addEventListener('input', () => {
+      live = false;
+      nowBtn.hidden = !nightNow;
+      if (pending === null) {
+        requestAnimationFrame(() => {
+          const minutes = Number(range.value);
+          pending = null;
+          el.sky!.setTime(eveningMoment(new Date(), NIGHT_START + minutes / 60));
+        });
+      }
+      pending = 1;
+    });
+    // Any other change of time (a chip shows its object's best hour) also leaves "now".
+    el.addEventListener('sky:timeset', () => {
+      live = false;
+      nowBtn.hidden = !nightNow;
+    });
+    nowBtn.addEventListener('click', () => {
+      live = true;
+      nowBtn.hidden = true;
+      el.sky!.setTime(new Date());
+    });
+    // The real sky turns about a quarter of a degree a minute: follow it while visible.
+    setInterval(() => {
+      if (live && !document.hidden) el.sky!.setTime(new Date());
+    }, 60_000);
   }
 </script>
 
@@ -46,7 +100,7 @@ const { mode, focus, targets } = Astro.props;
     margin: 0 0 0 calc(50% - 50vw);
     background: #03050f;
   }
-  .sky.hero { height: min(66svh, 620px); min-height: 420px; }
+  .sky.hero { height: min(68svh, 640px); min-height: 440px; }
   .sky.object { height: min(46svh, 420px); min-height: 280px; }
   canvas { display: block; width: 100%; height: 100%; cursor: grab; }
   .object canvas { cursor: default; }
@@ -58,14 +112,65 @@ const { mode, focus, targets } = Astro.props;
     background: linear-gradient(rgba(3, 5, 15, 0.85), rgba(3, 5, 15, 0.55) 70%, transparent);
     pointer-events: none;
   }
+  .object .over { padding: var(--s4); background: none; }
   .over :global(a), .over :global(button) { pointer-events: auto; }
+
+  /* The clock sits on the ground, under the horizon. */
+  .time {
+    position: absolute;
+    left: var(--s4);
+    right: var(--s4);
+    bottom: 1.7rem;
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+  }
+  .hour { flex: 1; min-width: 0; height: 32px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
+  .hour::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #3a4a86, #f2c66d 50%, #3a4a86); }
+  .hour::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #3a4a86, #f2c66d 50%, #3a4a86); }
+  .hour::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -8.5px;
+    border-radius: 50%;
+    background: #ffe2a8;
+    box-shadow: 0 0 12px 3px rgba(242, 198, 109, 0.6);
+  }
+  .hour::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #ffe2a8; box-shadow: 0 0 12px 3px rgba(242, 198, 109, 0.6); }
+  .hour:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+  .hour-label {
+    min-width: 10.5em;
+    text-align: right;
+    white-space: nowrap;
+    font: italic 500 0.95rem/1 var(--font-display);
+    color: var(--gold);
+  }
+  .now {
+    min-height: 32px;
+    padding: 0 var(--s3);
+    font: italic 600 0.9rem/1 var(--font-display);
+    color: var(--sky-0);
+    background: var(--gold);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .now[hidden] { display: none; }
   .caption {
     position: absolute;
-    inset: auto 0 var(--s2);
+    inset: auto 0 var(--s1);
     padding: 0 var(--s4);
     text-align: center;
     font-size: 0.8rem;
     color: var(--muted);
     pointer-events: none;
+  }
+
+  @media (min-width: 960px) {
+    /* A computer: the cover is the whole screen, like walking into a planetarium. */
+    .sky.hero { height: 100svh; max-height: 1100px; min-height: 560px; }
+    .hero .over { padding: var(--s6) 3rem 0; }
+    .time { left: auto; right: 2rem; bottom: 2.6rem; width: 28rem; }
   }
 </style>
