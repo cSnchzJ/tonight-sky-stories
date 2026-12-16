@@ -7,7 +7,7 @@
 // true near the centre, so Orion looks like Orion.
 
 import data from '../data/sky.json';
-import { LAT, LON, UTC_OFFSET, position } from './sky';
+import { getPlace, offsetHours, position } from './sky';
 
 const rad = Math.PI / 180;
 const FONT = '"Fraunces Variable", Georgia, serif';
@@ -33,10 +33,11 @@ export interface SkyViewOptions {
 
 /** The moment to draw: now if it is night in CDMX, else 9 pm tonight. */
 export function skyMoment(now = new Date()): { when: Date; live: boolean } {
-  const local = new Date(now.getTime() + UTC_OFFSET * 3_600_000);
+  const off = offsetHours(now);
+  const local = new Date(now.getTime() + off * 3_600_000);
   const h = local.getUTCHours();
   if (h >= 19 || h < 5) return { when: now, live: true };
-  const nine = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 21 - UTC_OFFSET);
+  const nine = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 21 - off);
   return { when: new Date(nine), live: false };
 }
 
@@ -193,7 +194,8 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
 
   async function computeBodies() {
     const A = await import('astronomy-engine');
-    const obs = new A.Observer(LAT, LON, 2240);
+    const at = getPlace();
+    const obs = new A.Observer(at.lat, at.lon, at.elev ?? 0);
     const hz = (b: string) => {
       const eq = A.Equator(b as any, when, obs, true, true);
       const h = A.Horizon(when, obs, eq.ra, eq.dec);
@@ -497,12 +499,13 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
       ctx.fill();
     };
     // Mountains: far, so a little lighter and bluer than the city in front.
-    for (const m of MOUNTAINS) {
+    const cdmx = getPlace().horizon === 'cdmx';
+    for (const m of cdmx ? MOUNTAINS : []) {
       fill([...m.map(([az, alt]) => ({ az, alt: alt * EXAGGERATE })), { az: m[m.length - 1][0], alt: -3 }, { az: m[0][0], alt: -3 }], '#151a38');
     }
     // Snow on the two volcanoes' summits.
     ctx.fillStyle = 'rgba(220,225,245,0.55)';
-    for (const [a1, a2, top] of [[117.6, 119.2, 2.7], [129.1, 131.1, 2.3]]) {
+    for (const [a1, a2, top] of cdmx ? [[117.6, 119.2, 2.7], [129.1, 131.1, 2.3]] : []) {
       ctx.beginPath();
       polyline(ctx, P, [{ az: a1, alt: (top - 0.35) * EXAGGERATE }, { az: (a1 + a2) / 2 - 0.4, alt: top * EXAGGERATE }, { az: (a1 + a2) / 2 + 0.4, alt: top * EXAGGERATE }, { az: a2, alt: (top - 0.35) * EXAGGERATE }], -90);
       ctx.fill();

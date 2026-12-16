@@ -1,10 +1,10 @@
-// "Esta semana en el cielo": what happens in the sky over CDMX in the next seven nights, computed
+// "Esta semana en el cielo": what happens in the visitor's sky in the next seven nights, computed
 // in the browser with astronomy-engine. Nothing here is written by hand, so nothing needs a
 // source beyond the ephemeris itself: Moon phases, the Moon passing close to a planet or a
 // bright star, planets at opposition, solstices and equinoxes. (Meteor showers are left out on
 // purpose: their dates come from a published calendar, which would have to be cited.)
 
-import { clockLabel, directionOf, eveningMoment, LAT, LON, position } from './sky';
+import { clockLabel, directionOf, eveningMoment, getPlace, position } from './sky';
 import type { Focus } from './skyview';
 
 export interface SkyEvent {
@@ -41,7 +41,8 @@ const PHASES = [
 
 export async function skyWeek(now: Date, landmarks: Landmark[]): Promise<{ week: SkyEvent[]; coming: SkyEvent[] }> {
   const A = await import('astronomy-engine');
-  const obs = new A.Observer(LAT, LON, 2240);
+  const at = getPlace();
+  const obs = new A.Observer(at.lat, at.lon, at.elev ?? 0);
   const start = eveningMoment(now, 12); // noon before tonight
   const end = new Date(start.getTime() + 7 * DAY);
   const inWeek = (d: Date) => d >= start && d < end;

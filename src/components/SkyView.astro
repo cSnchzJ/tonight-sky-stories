@@ -30,7 +30,7 @@ const { mode, focus, targets } = Astro.props;
 
 <script>
   import { createSkyView, skyMoment, type Focus } from '../lib/skyview';
-  import { clockLabel, eveningMoment, nightLabel } from '../lib/sky';
+  import { clockLabel, eveningMoment, getPlace, nightLabel } from '../lib/sky';
 
   const NIGHT_START = 19; // the slider runs from 7 pm (0) to 5 am (600 minutes)
 
@@ -61,7 +61,10 @@ const { mode, focus, targets } = Astro.props;
       nowBtn.hidden = live || (!nightNow && night === 'Esta noche');
     };
 
-    el.sky = createSkyView(el.querySelector('canvas')!, { mode, when, focus, targets, onPick, onTime });
+    const canvas = el.querySelector('canvas')!;
+    const place = getPlace();
+    canvas.setAttribute('aria-label', `Mapa del cielo de esta noche ${place.id === 'here' ? 'desde donde estás' : `sobre ${place.name}`}`);
+    el.sky = createSkyView(canvas, { mode, when, focus, targets, onPick, onTime });
     el.dispatchEvent(new Event('sky:ready')); // page scripts may run before or after this one
     if (mode !== 'hero' || !range || !nowBtn) continue;
 

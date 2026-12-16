@@ -5,6 +5,7 @@ import SkyView from '../components/SkyView.astro';
 import InterestIcon from '../components/InterestIcon.astro';
 import { skyObject } from '../lib/sky';
 import type { Focus } from '../lib/skyview';
+import { PLACES } from '../lib/places';
 
 const stories = (await getCollection('stories')).sort((a, b) => a.id.localeCompare(b.id));
 const objects = await getCollection('objects');
@@ -44,9 +45,10 @@ const byObject = tappable.map((o) => ({
        the right and the chips float over the ground, so the sky stays whole. -->
   <div class="stage">
   <SkyView mode="hero" targets={targets}>
-    <p class="kicker">Historias del cielo · Ciudad de México</p>
+    <p class="kicker">Historias del cielo · <span id="place-name">Ciudad de México</span></p>
     <h1>¿Qué hay en el cielo esta noche?</h1>
     <button type="button" id="level-pill" class="level-pill">Elige tu edad ▾</button>
+    <button type="button" id="place-pill" class="level-pill">Ciudad de México ▾</button>
   </SkyView>
 
   <!-- What you tapped. Two ways in: choose a culture, or let the sky choose. -->
@@ -132,6 +134,26 @@ const byObject = tappable.map((o) => ({
     </form>
   </dialog>
 
+  <!-- Where you look from. Kept on this phone only; your location is never sent anywhere. -->
+  <dialog id="place-dialog" class="age" aria-labelledby="place-title">
+    <form method="dialog">
+      <h2 id="place-title">¿Desde dónde miras?</h2>
+      <p>El cielo cambia según el lugar y la hora. Elige tu ciudad o usa tu ubicación: se usa solo en este teléfono, no la enviamos a ningún lado.</p>
+      <button type="button" id="use-location" class="age-card">
+        <span class="age-big">Usar mi ubicación</span>
+        <span id="location-status">Tu teléfono te pedirá permiso</span>
+      </button>
+      <label for="place-select" class="place-label">O elige tu ciudad</label>
+      <select id="place-select" name="place">
+        {PLACES.map((p) => <option value={p.id}>{p.name}{p.state && p.state !== p.name ? ` (${p.state})` : ''}</option>)}
+      </select>
+      <div class="place-actions">
+        <button value="cancel" class="action quiet">Cancelar</button>
+        <button value="ok" class="action">Listo</button>
+      </div>
+    </form>
+  </dialog>
+
   <script type="application/json" id="sky-data" set:html={JSON.stringify(skyData)} />
 </Base>
 
@@ -142,7 +164,8 @@ const byObject = tappable.map((o) => ({
   import { getLevel, readStories, setLevel, setVia, type Level } from '../lib/visitor';
   import { hasReveal, playReveal, type RevealSky } from '../lib/reveal';
   import { skyWeek, type SkyEvent } from '../lib/almanac';
-  import { nightLabel } from '../lib/sky';
+  import { choosePlace, getPlace, nightLabel } from '../lib/sky';
+  import { PLACES } from '../lib/places';
 
   type Obj = { id: string; name: string; interest: string; sky: SkyObject; focus: Focus };
   type Story = { id: string; object: string; level: Level; culture: string; title: string };
@@ -307,6 +330,47 @@ const byObject = tappable.map((o) => ({
   $('sheet-close').addEventListener('click', () => {
     sheet.hidden = true;
     fig.sky?.setInset(0);
+  });
+
+  // ---- where you look from (everything is computed for it, so a change reloads the page)
+  const place = getPlace();
+  $('place-name').textContent = place.name;
+  $('place-pill').textContent = `${place.name} ▾`;
+  const placeDialog = $<HTMLDialogElement>('place-dialog');
+  const placeSelect = $<HTMLSelectElement>('place-select');
+  if (place.id === 'here') placeSelect.prepend(new Option('Tu ubicación', 'here'));
+  placeSelect.value = place.id;
+  $('place-pill').addEventListener('click', () => {
+    placeDialog.returnValue = '';
+    placeDialog.showModal();
+  });
+  placeDialog.addEventListener('close', () => {
+    if (placeDialog.returnValue !== 'ok' || placeSelect.value === place.id) return;
+    const p = PLACES.find((x) => x.id === placeSelect.value);
+    if (!p) return;
+    choosePlace(p);
+    location.reload();
+  });
+  $('use-location').addEventListener('click', () => {
+    const status = $('location-status');
+    if (!navigator.geolocation) return void (status.textContent = 'Este navegador no puede. Elige tu ciudad abajo.');
+    status.textContent = 'Buscando…';
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        // A tenth of a degree (~10 km) is plenty for the sky, and says less about where you are.
+        const round = (x: number) => Math.round(x * 10) / 10;
+        choosePlace({
+          id: 'here',
+          name: 'Tu ubicación',
+          lat: round(coords.latitude),
+          lon: round(coords.longitude),
+          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+        location.reload();
+      },
+      () => (status.textContent = 'No pudimos usar tu ubicación. Elige tu ciudad abajo.'),
+      { maximumAge: 3_600_000, timeout: 15_000 },
+    );
   });
 
   // ---- this week in the sky
@@ -512,4 +576,18 @@ const byObject = tappable.map((o) => ({
   }
   .age-card:hover, .age-card:focus-visible { border-color: var(--gold); }
   .age-big { display: block; font: 600 1.35rem/1.3 var(--font-display); color: var(--gold); }
+  #place-pill { margin-left: var(--s1); }
+  .place-label { display: block; margin: var(--s5) 0 var(--s2); font: 600 1rem/1.3 var(--font-display); }
+  .age select {
+    width: 100%;
+    min-height: 48px;
+    padding: var(--s3) var(--s4);
+    font: inherit;
+    font-size: 1rem;
+    color: var(--text);
+    background: var(--sky);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+  }
+  .place-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s5); }
 </style>

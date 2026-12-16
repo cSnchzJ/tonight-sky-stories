@@ -130,7 +130,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
 <script>
   import { track } from '../../lib/events';
   import { markRead, setVia, takeVia } from '../../lib/visitor';
-  import { describe, eveningMoment, tonightFor } from '../../lib/sky';
+  import { describe, eveningMoment, getPlace, tonightFor } from '../../lib/sky';
 
   const tonightBox = document.querySelector<HTMLElement>('.tonight')!;
   const where = tonightBox.querySelector<HTMLElement>('.tonight-where')!;
@@ -192,6 +192,16 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
   );
 
   const whereForm = document.getElementById('where-form') as HTMLFormElement;
+  // Outside Mexico City the boroughs don't apply: one question about the city they chose.
+  // (With "Tu ubicación" we don't know if it's CDMX, so the full list stays.)
+  const place = getPlace();
+  if (place.id !== 'cdmx' && place.id !== 'here') {
+    const select = whereForm.querySelector('select')!;
+    select.value = place.id === 'tlc' ? 'edomex' : 'fuera'; // Toluca is in the Estado de México
+    select.hidden = true;
+    whereForm.querySelector('label')!.textContent = `¿Lo viste desde ${place.name}?`;
+    whereForm.querySelector('.where-send')!.textContent = 'Sí';
+  }
   const closeWhere = () => {
     whereForm.hidden = true;
     box.querySelector<HTMLElement>('.where-thanks')!.hidden = false;
@@ -311,6 +321,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
   .where-form { margin-top: var(--s4); text-align: left; }
   .where-form[hidden] { display: none; }
   .where-form label { display: block; font: 600 1.05rem/1.3 var(--font-display); margin-bottom: var(--s2); }
+  .where-form select[hidden] { display: none; }
   .where-form select {
     width: 100%;
     min-height: 48px;
