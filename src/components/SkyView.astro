@@ -30,7 +30,7 @@ const { mode, focus, targets } = Astro.props;
 
 <script>
   import { createSkyView, skyMoment, type Focus } from '../lib/skyview';
-  import { clockLabel, eveningMoment } from '../lib/sky';
+  import { clockLabel, eveningMoment, nightLabel } from '../lib/sky';
 
   const NIGHT_START = 19; // the slider runs from 7 pm (0) to 5 am (600 minutes)
 
@@ -46,13 +46,19 @@ const { mode, focus, targets } = Astro.props;
     const label = el.querySelector<HTMLOutputElement>('.hour-label');
     const nowBtn = el.querySelector<HTMLButtonElement>('.now');
     let live = nightNow; // following the real clock
+    let shown = when; // the moment drawn; the slider moves within that moment's night
     const onTime = (d: Date) => {
-      if (!range || !label) return;
+      shown = d;
+      if (!range || !label || !nowBtn) return;
       const start = eveningMoment(d, NIGHT_START).getTime();
       range.value = String(Math.round((d.getTime() - start) / 60_000));
-      const text = clockLabel(d);
+      const night = nightLabel(d);
+      const text = night === 'Esta noche' ? clockLabel(d) : `${night} · ${clockLabel(d)}`;
       label.textContent = live ? `Ahora · ${text}` : text;
       range.setAttribute('aria-valuetext', text);
+      // A way back: to now (at night) or to tonight (by day, or from another night).
+      nowBtn.textContent = nightNow ? 'Ahora' : 'Hoy';
+      nowBtn.hidden = live || (!nightNow && night === 'Esta noche');
     };
 
     el.sky = createSkyView(el.querySelector('canvas')!, { mode, when, focus, targets, onPick, onTime });
@@ -65,25 +71,20 @@ const { mode, focus, targets } = Astro.props;
     let pending: number | null = null;
     range.addEventListener('input', () => {
       live = false;
-      nowBtn.hidden = !nightNow;
       if (pending === null) {
         requestAnimationFrame(() => {
           const minutes = Number(range.value);
           pending = null;
-          el.sky!.setTime(eveningMoment(new Date(), NIGHT_START + minutes / 60));
+          el.sky!.setTime(eveningMoment(shown, NIGHT_START + minutes / 60));
         });
       }
       pending = 1;
     });
-    // Any other change of time (a chip shows its object's best hour) also leaves "now".
-    el.addEventListener('sky:timeset', () => {
-      live = false;
-      nowBtn.hidden = !nightNow;
-    });
+    // Any other change of time (a chip, an event of the week) also leaves "now".
+    el.addEventListener('sky:timeset', () => (live = false));
     nowBtn.addEventListener('click', () => {
-      live = true;
-      nowBtn.hidden = true;
-      el.sky!.setTime(new Date());
+      live = nightNow;
+      el.sky!.setTime(nightNow ? new Date() : eveningMoment(new Date(), 21));
     });
     // The real sky turns about a quarter of a degree a minute: follow it while visible.
     setInterval(() => {
@@ -141,6 +142,9 @@ const { mode, focus, targets } = Astro.props;
   .hour:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
   .hour-label {
     min-width: 10.5em;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     text-align: right;
     white-space: nowrap;
     font: italic 500 0.95rem/1 var(--font-display);

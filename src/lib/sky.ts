@@ -117,3 +117,20 @@ export function clockLabel(when: Date): string {
   if (h < 12) return `${h}:${m} de la mañana`;
   return `${h === 12 ? 12 : h - 12}:${m} de la tarde`;
 }
+
+/** "norte", "suroeste"... for an azimuth in degrees. */
+export function directionOf(az: number): string {
+  return DIRECTIONS[Math.round(az / 45) % 8];
+}
+
+/** "Esta noche", "Mañana", "sábado 19": which night a moment belongs to (after midnight counts as the night before). */
+export function nightLabel(when: Date, now = new Date()): string {
+  const night = (d: Date) => eveningMoment(d, 12).getTime();
+  const days = Math.round((night(when) - night(now)) / 86_400_000);
+  if (days === 0) return 'Esta noche';
+  if (days === 1) return 'Mañana';
+  if (days === -1) return 'Anoche';
+  return new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: days > 6 ? 'long' : undefined, timeZone: 'America/Mexico_City' })
+    .format(eveningMoment(when, 12))
+    .replace(',', '');
+}

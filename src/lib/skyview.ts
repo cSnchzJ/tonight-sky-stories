@@ -697,6 +697,13 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
   });
 
   return {
+    /** Stop marking anything. */
+    clearFocus() {
+      focus = undefined;
+      focusPos = null;
+      dirty = true;
+      kick();
+    },
     /** Leave `px` on the right for a side panel (0 to give the whole width back). */
     setInset(px: number) {
       const from = inset, start = performance.now();

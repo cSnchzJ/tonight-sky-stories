@@ -24,6 +24,12 @@ const skyData = {
   stories: stories.map((s) => ({ id: s.id, object: s.data.object.id, level: s.data.level, culture: cap(s.data.culture), title: s.data.title })),
 };
 const targets = skyData.objects.map((o) => ({ id: o.id, focus: o.focus }));
+// Bright stars the Moon can pass by, for "Esta semana en el cielo" (with or without a story yet).
+const midSentence = (name: string) => name.replace(/^(La|Las|El|Los) /, (a) => a.toLowerCase());
+const landmarks = objects
+  .filter((o) => o.data.kind === 'fixed' && o.data.interest === 'stars')
+  .map((o) => o.data.kind === 'fixed' && { name: midSentence(o.data.name), ra: o.data.ra, dec: o.data.dec })
+  .filter(Boolean);
 
 // "Todas las historias", grouped by what you look at.
 const byObject = tappable.map((o) => ({
@@ -74,6 +80,19 @@ const byObject = tappable.map((o) => ({
   </section>
   </div>
 
+  <!-- Computed in the browser from the ephemeris: phases, the Moon near planets and bright stars,
+       oppositions, solstices. Each one takes the sky to that night. -->
+  <section class="week" aria-labelledby="week-title" hidden>
+    <h2 id="week-title">Esta semana en el cielo</h2>
+    <ol id="week-list" class="events"></ol>
+    <h3 id="coming-title" class="kicker" hidden>Lo que viene</h3>
+    <ol id="coming-list" class="events coming"></ol>
+  </section>
+  <template id="icons">
+    {(['moon', 'planets', 'stars', 'constellations'] as const).map((n) => <span data-icon={n}><InterestIcon name={n} /></span>)}
+  </template>
+  <script type="application/json" id="landmarks" set:html={JSON.stringify(landmarks)} />
+
   <p class="privacy">No pedimos tu nombre ni ningún dato personal.</p>
 
   <noscript><p>Para ver el cielo de esta noche, activa JavaScript. Abajo puedes leer todas las historias.</p></noscript>
@@ -122,6 +141,8 @@ const byObject = tappable.map((o) => ({
   import { track } from '../lib/events';
   import { getLevel, readStories, setLevel, setVia, type Level } from '../lib/visitor';
   import { hasReveal, playReveal, type RevealSky } from '../lib/reveal';
+  import { skyWeek, type SkyEvent } from '../lib/almanac';
+  import { nightLabel } from '../lib/sky';
 
   type Obj = { id: string; name: string; interest: string; sky: SkyObject; focus: Focus };
   type Story = { id: string; object: string; level: Level; culture: string; title: string };
@@ -129,7 +150,7 @@ const byObject = tappable.map((o) => ({
   const byId = new Map(data.objects.map((o) => [o.id, o]));
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-  type View = RevealSky & { focus(f: Focus): Promise<void>; setTime(d: Date): Promise<void>; setInset(px: number): void };
+  type View = RevealSky & { focus(f: Focus): Promise<void>; setTime(d: Date): Promise<void>; setInset(px: number): void; clearFocus(): void };
   const desktop = matchMedia('(min-width: 960px)');
   const fig = document.querySelector<HTMLElement & { sky?: View }>('figure.sky')!;
 
@@ -288,6 +309,45 @@ const byObject = tappable.map((o) => ({
     fig.sky?.setInset(0);
   });
 
+  // ---- this week in the sky
+  const icons = $<HTMLTemplateElement>('icons').content;
+  function eventItem(ev: SkyEvent) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'event';
+    const icon = icons.querySelector(`[data-icon="${ev.icon}"]`)!.cloneNode(true) as HTMLElement;
+    icon.className = 'event-icon';
+    const when = document.createElement('span');
+    when.className = 'event-when';
+    when.textContent = nightLabel(ev.when);
+    const title = document.createElement('span');
+    title.className = 'event-title';
+    title.textContent = ev.title;
+    const detail = document.createElement('span');
+    detail.className = 'event-detail';
+    detail.textContent = ev.detail;
+    b.append(icon, when, title, detail);
+    b.addEventListener('click', () => showEvent(ev));
+    li.append(b);
+    return li;
+  }
+  async function showEvent(ev: SkyEvent) {
+    sheet.hidden = true;
+    fig.sky?.setInset(0);
+    fig.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    fig.dispatchEvent(new Event('sky:timeset')); // the clock leaves "now"
+    await fig.sky?.setTime(ev.when);
+    if (ev.focus) fig.sky?.focus(ev.focus);
+    else fig.sky?.clearFocus();
+  }
+  skyWeek(new Date(), JSON.parse($('landmarks').textContent!)).then(({ week, coming }) => {
+    $('week-list').replaceChildren(...week.slice(0, 6).map(eventItem));
+    $('coming-list').replaceChildren(...coming.map(eventItem));
+    $('coming-title').hidden = coming.length === 0;
+    document.querySelector<HTMLElement>('.week')!.hidden = week.length + coming.length === 0;
+  });
+
   // Links remember how the visitor reached the story (counted once there, as `via`).
   document.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-via]');
@@ -388,6 +448,35 @@ const byObject = tappable.map((o) => ({
     .chip { background: rgba(14, 22, 56, 0.85); backdrop-filter: blur(6px); }
     .privacy { margin-top: var(--s6); }
     .shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 0 var(--s6); }
+  }
+  .week { margin-top: var(--s6); }
+  .week[hidden] { display: none; }
+  .week h2 { font-size: 1.5rem; margin: 0 0 var(--s3); }
+  .week .kicker { margin: var(--s5) 0 var(--s2); font-size: 1.05rem; }
+  .events { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .week :global(.event) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--s3);
+    width: 100%;
+    padding: var(--s3) var(--s4);
+    font: inherit;
+    text-align: left;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .week :global(.event):hover { border-color: var(--gold); }
+  .week :global(.event-icon) { grid-row: span 3; color: var(--gold); padding-top: 0.15rem; }
+  .week :global(.event-when) { font: italic 500 0.9rem/1.3 var(--font-display); color: var(--gold); }
+  .week :global(.event-when)::first-letter { text-transform: uppercase; } /* "Lunes 21", not "10 De Febrero" */
+  .week :global(.event-title) { font: 600 1.15rem/1.3 var(--font-display); }
+  .week :global(.event-detail) { font-size: 0.95rem; color: var(--muted); }
+  .week .coming :global(.event) { background: none; }
+  @media (min-width: 960px) {
+    .events { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
   }
   .library { margin-top: var(--s7); }
   .library h2 { font-size: 1.5rem; margin: 0 0 var(--s4); }
