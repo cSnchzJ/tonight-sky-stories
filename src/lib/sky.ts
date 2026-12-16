@@ -3,9 +3,9 @@
 // enough to say "high in the east at 9 pm". The Moon and planets move against the stars, so
 // their coordinates for each moment come from astronomy-engine, loaded only when needed.
 
-const LAT = 19.43; // Zócalo, CDMX. Every borough is within ~0.3°, which changes nothing here.
-const LON = -99.13;
-const UTC_OFFSET = -6; // Mexico dropped daylight saving in 2022: CDMX is UTC-6 all year.
+export const LAT = 19.43; // Zócalo, CDMX. Every borough is within ~0.3°, which changes nothing here.
+export const LON = -99.13;
+export const UTC_OFFSET = -6; // Mexico dropped daylight saving in 2022: CDMX is UTC-6 all year.
 
 // Evening window we recommend for families: 7 pm to 11:30 pm, every half hour.
 const EVENING_HOURS = [19, 19.5, 20, 20.5, 21, 21.5, 22, 22.5, 23, 23.5];
@@ -77,7 +77,8 @@ function eveningDate(now: Date): [number, number, number] {
   return [local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()];
 }
 
-function eveningMoment(now: Date, hour: number): Date {
+/** The moment `hour` (local, e.g. 21.5) of this evening in CDMX. */
+export function eveningMoment(now: Date, hour: number): Date {
   const [y, m, d] = eveningDate(now);
   return new Date(Date.UTC(y, m, d) + (hour - UTC_OFFSET) * 3_600_000);
 }

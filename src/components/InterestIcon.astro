@@ -1,0 +1,36 @@
+---
+// Line icons for the four interests, drawn like the sky map: thin strokes, round ends.
+interface Props {
+  name: 'moon' | 'planets' | 'stars' | 'constellations';
+}
+const { name } = Astro.props;
+---
+
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  {name === 'moon' && <path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.3 6.3 0 0 0 10 10z" />}
+  {name === 'planets' && (
+    <>
+      <circle cx="12" cy="12" r="4.5" />
+      <path d="M5.2 15.6C2.6 17.6 1.6 19.3 2.4 20c1.3 1.1 6.4-1.4 11.3-5.6 4.9-4.2 8-8.7 6.7-9.8-.8-.7-2.8.1-5.4 2" />
+    </>
+  )}
+  {name === 'stars' && (
+    <>
+      <path d="M12 3v5M12 16v5M3 12h5M16 12h5" />
+      <path d="M12 8.5 13 11l2.5 1-2.5 1-1 2.5-1-2.5L8.5 12l2.5-1z" />
+    </>
+  )}
+  {name === 'constellations' && (
+    <>
+      <path d="M4 18 9 11l6 3 5-9" />
+      <circle cx="4" cy="18" r="1.4" fill="currentColor" />
+      <circle cx="9" cy="11" r="1.4" fill="currentColor" />
+      <circle cx="15" cy="14" r="1.4" fill="currentColor" />
+      <circle cx="20" cy="5" r="1.4" fill="currentColor" />
+    </>
+  )}
+</svg>
+
+<style>
+  .icon { width: 1.25em; height: 1.25em; flex: none; }
+</style>

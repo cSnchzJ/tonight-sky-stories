@@ -1,0 +1,71 @@
+---
+// The illustrated sky of tonight over CDMX, full width. Drawn in the browser (the page is static
+// and doesn't know the date). Pages talk to it through the element: `el.sky.focus(...)`.
+import type { Focus } from '../lib/skyview';
+
+interface Props {
+  mode: 'hero' | 'object';
+  /** object mode: what to centre on and mark. */
+  focus?: Focus;
+  /** hero mode: objects you can tap. A tap fires `sky:pick` on the figure with the id. */
+  targets?: { id: string; focus: Focus }[];
+}
+const { mode, focus, targets } = Astro.props;
+---
+
+<figure class:list={['sky', mode]} data-mode={mode} data-focus={focus ? JSON.stringify(focus) : undefined} data-targets={targets ? JSON.stringify(targets) : undefined}>
+  <canvas role="img" aria-label="Mapa del cielo de esta noche sobre la Ciudad de México"></canvas>
+  <div class="over"><slot /></div>
+  <figcaption class="caption"></figcaption>
+</figure>
+
+<script>
+  import { createSkyView, skyMoment, type Focus } from '../lib/skyview';
+
+  for (const el of document.querySelectorAll<HTMLElement & { sky?: unknown }>('figure.sky')) {
+    const mode = el.dataset.mode as 'hero' | 'object';
+    const focus: Focus | undefined = el.dataset.focus ? JSON.parse(el.dataset.focus) : undefined;
+    const { when, live } = skyMoment();
+    const targets = el.dataset.targets ? JSON.parse(el.dataset.targets) : undefined;
+    const onPick = (id: string) => el.dispatchEvent(new CustomEvent('sky:pick', { detail: id }));
+    el.sky = createSkyView(el.querySelector('canvas')!, { mode, when, focus, targets, onPick });
+    el.dispatchEvent(new Event('sky:ready')); // page scripts may run before or after this one
+    if (mode === 'hero') {
+      el.querySelector('.caption')!.textContent = live
+        ? 'El cielo ahora sobre la Ciudad de México · toca lo que brilla, desliza para girar'
+        : 'Así se verá hoy a las 9 de la noche · toca lo que brilla, desliza para girar';
+    }
+  }
+</script>
+
+<style>
+  .sky {
+    position: relative;
+    /* Full bleed out of the reading column. */
+    width: 100vw;
+    margin: 0 0 0 calc(50% - 50vw);
+    background: #03050f;
+  }
+  .sky.hero { height: min(66svh, 620px); min-height: 420px; }
+  .sky.object { height: min(46svh, 420px); min-height: 280px; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  .object canvas { cursor: default; }
+  canvas:active { cursor: grabbing; }
+  .over {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: var(--s5) max(var(--s4), calc(50vw - 19rem)) var(--s6);
+    background: linear-gradient(rgba(3, 5, 15, 0.85), rgba(3, 5, 15, 0.55) 70%, transparent);
+    pointer-events: none;
+  }
+  .over :global(a), .over :global(button) { pointer-events: auto; }
+  .caption {
+    position: absolute;
+    inset: auto 0 var(--s2);
+    padding: 0 var(--s4);
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+</style>

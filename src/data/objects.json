@@ -38,6 +38,7 @@
     "kind": "fixed",
     "ra": 3.7833,
     "dec": 24.1167,
+    "constellation": "Tau",
     "look": "Un grupito de estrellas muy juntas, como una cucharita diminuta. A simple vista se cuentan unas seis; con cielo oscuro, más.",
     "source": { "title": "Messier 45, SEDS Messier Database", "url": "http://www.messier.seds.org/m/m045.html" }
   },
@@ -48,6 +49,7 @@
     "kind": "fixed",
     "ra": 6.75248,
     "dec": -16.7161,
+    "constellation": "CMa",
     "look": "La estrella más brillante de la noche. Cerca del horizonte parpadea en colores.",
     "source": { "title": "Sirius (coordenadas Hipparcos, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Sirius" }
   },
@@ -58,6 +60,7 @@
     "kind": "fixed",
     "ra": 4.59868,
     "dec": 16.5093,
+    "constellation": "Tau",
     "look": "Una estrella anaranjada y brillante, cerca de las Pléyades, en la punta de una 'V' de estrellas.",
     "source": { "title": "Aldebaran (coordenadas Hipparcos, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Aldebaran" }
   },
@@ -68,6 +71,7 @@
     "kind": "fixed",
     "ra": 5.60356,
     "dec": -1.20192,
+    "constellation": "Ori",
     "look": "Busca tres estrellas en fila, muy parejas: el cinturón. A los lados hay cuatro estrellas brillantes que forman un rectángulo.",
     "source": { "title": "Alnilam, centro del cinturón (coordenadas Hipparcos, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Epsilon_Orionis" }
   },
@@ -78,6 +82,7 @@
     "kind": "fixed",
     "ra": 7.75526,
     "dec": 28.0262,
+    "constellation": "Gem",
     "look": "Dos estrellas brillantes juntas, como gemelas: Cástor y Pólux. Pólux es la más brillante y algo anaranjada.",
     "source": { "title": "Pollux (coordenadas, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Pollux_(star)" }
   },
@@ -88,6 +93,7 @@
     "kind": "fixed",
     "ra": 0.94514,
     "dec": 60.7167,
+    "constellation": "Cas",
     "look": "Cinco estrellas que forman una 'W' o una 'M', según la hora, hacia el norte.",
     "source": { "title": "Gamma Cassiopeiae, centro de la W (coordenadas, vía Wikipedia)", "url": "https://en.wikipedia.org/wiki/Gamma_Cassiopeiae" }
   }

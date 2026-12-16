@@ -1,12 +1,17 @@
 // Anonymous usage events. Fire-and-forget: track() returns at once and never throws.
 // If the backend is unreachable (or paused on the free plan), the page works the same;
-// only the count is lost. The table and its rules: migrations/*_create_events.sql.
+// only the count is lost. The table and its rules: migrations/*events*.sql.
 
 type Level = '8-12' | '13-18';
 
+/** How the visitor got there: see migrations/*_events_pick_where_via.sql. */
+export type Via = 'sky' | 'chips' | 'choose' | 'surprise' | 'library' | 'others' | 'campaign';
+
 export type AppEvent =
-  | { kind: 'story_open' | 'found'; story_id: string; level: Level }
-  | { kind: 'form'; level: Level; borough: string; interest: string };
+  | { kind: 'pick'; level: Level; interest: string; via: 'sky' | 'chips' } // tapped an object
+  | { kind: 'story_open'; story_id: string; level: Level; via?: Via }
+  | { kind: 'found'; story_id: string; level: Level }
+  | { kind: 'where'; story_id: string; level: Level; borough: string }; // "¿desde dónde lo viste?"
 
 const SRC_KEY = 'tss-src';
 const SRC_RE = /^[a-z0-9_-]{1,40}$/;

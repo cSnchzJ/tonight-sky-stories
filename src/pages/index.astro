@@ -1,193 +1,377 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { BOROUGHS, INTERESTS, LEVELS } from '../lib/form';
+import SkyView from '../components/SkyView.astro';
+import InterestIcon from '../components/InterestIcon.astro';
 import { skyObject } from '../lib/sky';
+import type { Focus } from '../lib/skyview';
 
 const stories = (await getCollection('stories')).sort((a, b) => a.id.localeCompare(b.id));
 const objects = await getCollection('objects');
 
-// What the browser needs to pick tonight's object and a story for it. Small: one line per item.
-// Only objects with at least one story: recommending something we can't tell a story about
-// would break the promise of the page. The rest of the catalog waits for its stories.
+// The sky is the form: you tap what you want to know. Only objects with at least one story can
+// be tapped; recommending something we can't tell a story about would break the promise of the
+// page. The rest of the catalog is just sky until its stories exist.
 const withStory = new Set(stories.map((s) => s.data.object.id));
+const focusOf = (o: (typeof objects)[number]): Focus =>
+  o.data.kind === 'fixed'
+    ? { kind: 'fixed', ra: o.data.ra, dec: o.data.dec, constellation: o.data.constellation, label: o.data.name }
+    : { kind: 'body', body: o.data.body, label: o.data.name };
+const tappable = objects.filter((o) => withStory.has(o.id));
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const skyData = {
-  objects: objects
-    .filter((o) => withStory.has(o.id))
-    .map((o) => ({ id: o.id, name: o.data.name, interest: o.data.interest, sky: skyObject(o.data) })),
-  stories: stories.map((s) => ({ id: s.id, object: s.data.object.id, level: s.data.level })),
+  objects: tappable.map((o) => ({ id: o.id, name: o.data.name, interest: o.data.interest, sky: skyObject(o.data), focus: focusOf(o) })),
+  stories: stories.map((s) => ({ id: s.id, object: s.data.object.id, level: s.data.level, culture: cap(s.data.culture), title: s.data.title })),
 };
+const targets = skyData.objects.map((o) => ({ id: o.id, focus: o.focus }));
+
+// "Todas las historias", grouped by what you look at.
+const byObject = tappable.map((o) => ({
+  name: o.data.name,
+  interest: o.data.interest,
+  stories: stories.filter((s) => s.data.object.id === o.id),
+}));
 ---
 
 <Base title="¿Qué hay en el cielo esta noche?">
-  <h1>¿Qué hay en el cielo esta noche?</h1>
-  <p class="lead">
-    Elige tres cosas y te decimos algo que puedes ver hoy desde donde estás, con una historia de cómo lo veían
-    otras culturas. No pedimos tu nombre ni ningún dato personal.
-  </p>
+  <SkyView mode="hero" targets={targets}>
+    <p class="kicker">Historias del cielo · Ciudad de México</p>
+    <h1>¿Qué hay en el cielo esta noche?</h1>
+    <button type="button" id="level-pill" class="level-pill">Elige tu edad ▾</button>
+  </SkyView>
 
-  <form id="sky-form">
-    <fieldset>
-      <legend>¿Cuántos años tienes?</legend>
-      <div class="pills">
-        {LEVELS.map((o) => (
-          <label><input type="radio" name="level" value={o.value} required /><span>{o.label}</span></label>
-        ))}
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>¿Qué te gustaría ver?</legend>
-      <div class="pills">
-        {INTERESTS.map((o) => (
-          <label><input type="radio" name="interest" value={o.value} required /><span>{o.label}</span></label>
-        ))}
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend><label for="borough">¿Desde dónde vas a mirar?</label></legend>
-      <select id="borough" name="borough" required>
-        <option value="" selected disabled>Elige tu alcaldía</option>
-        {BOROUGHS.map((o) => <option value={o.value}>{o.label}</option>)}
-      </select>
-    </fieldset>
-
-    <button type="submit">Ver qué hay en el cielo</button>
-  </form>
-
-  <noscript><p>Para saber qué se ve esta noche, activa JavaScript. Abajo puedes leer todas las historias.</p></noscript>
-
-  <section id="result" hidden aria-live="polite">
-    <p class="note" id="result-note" hidden></p>
-    <h2 id="result-name"></h2>
-    <p id="result-where"></p>
-    <a id="result-link" class="cta" href="#">Leer su historia</a>
+  <!-- What you tapped. Two ways in: choose a culture, or let the sky choose. -->
+  <section id="sheet" class="sheet" hidden aria-live="polite" aria-labelledby="sheet-name">
+    <button type="button" id="sheet-close" class="close" aria-label="Cerrar">×</button>
+    <p class="kicker">Esta noche</p>
+    <h2 id="sheet-name"></h2>
+    <p id="sheet-where" class="where"></p>
+    <div class="choices">
+      <button type="button" id="choose" class="action quiet" aria-expanded="false" aria-controls="cultures">Elegir cultura</button>
+      <button type="button" id="surprise" class="action">✦ Sorpréndeme</button>
+    </div>
+    <ul id="cultures" class="cultures" hidden></ul>
   </section>
 
-  <details class="all">
-    <summary>Ver todas las historias</summary>
-    <ul>
-      {stories.map((s) => (
-        <li>
-          <a href={`/historias/${s.id}/`}>{s.data.title}</a>
-          <span class="meta"> · {s.data.culture} · {s.data.level} años</span>
-        </li>
+  <!-- The same choices without the sky: for screen readers, keyboards, and anyone who doesn't
+       know what they are looking at. Filled in the browser, once we know what is up tonight. -->
+  <section class="tonight" aria-labelledby="tonight-title">
+    <h2 id="tonight-title" class="kicker">Esta noche puedes ver</h2>
+    <p id="chips-loading" class="muted">Buscando qué hay arriba…</p>
+    <div id="chips" class="chips">
+      {skyData.objects.map((o) => (
+        <button type="button" class="chip" data-id={o.id} hidden>
+          <InterestIcon name={o.interest} />{o.name}
+        </button>
       ))}
-    </ul>
-  </details>
+    </div>
+    <p id="chips-empty" class="muted" hidden>
+      Esta noche lo nuestro está escondido bajo el horizonte. Abajo puedes leer todas las historias.
+    </p>
+  </section>
+
+  <p class="privacy">No pedimos tu nombre ni ningún dato personal.</p>
+
+  <noscript><p>Para ver el cielo de esta noche, activa JavaScript. Abajo puedes leer todas las historias.</p></noscript>
+
+  <section class="library">
+    <h2>Todas las historias</h2>
+    {byObject.map((o) => (
+      <div class="shelf">
+        <h3><InterestIcon name={o.interest} />{o.name}</h3>
+        <ul>
+          {o.stories.map((s) => (
+            <li>
+              <a href={`/historias/${s.id}/`} data-via="library">{s.data.title}</a>
+              <span class="meta"> · {cap(s.data.culture)} · {s.data.level} años</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>
+
+  <!-- Asked once, the first time you tap something, and kept on this phone only. -->
+  <dialog id="age" class="age" aria-labelledby="age-title">
+    <form method="dialog">
+      <h2 id="age-title">¿Quién mira hoy?</h2>
+      <p>Así te contamos cada historia a tu medida. Lo recordamos solo en este teléfono.</p>
+      <button value="8-12" class="age-card">
+        <span class="age-big">8 a 12 años</span>
+        <span>Historias para explorar</span>
+      </button>
+      <button value="13-18" class="age-card">
+        <span class="age-big">13 a 18 años</span>
+        <span>Con más detalle y con sus fuentes</span>
+      </button>
+    </form>
+  </dialog>
 
   <script type="application/json" id="sky-data" set:html={JSON.stringify(skyData)} />
 </Base>
 
 <script>
-  import { describe, tonightFor, type SkyObject } from '../lib/sky';
+  import { describe, eveningMoment, tonightFor, type SkyObject, type Tonight } from '../lib/sky';
+  import type { Focus } from '../lib/skyview';
   import { track } from '../lib/events';
-  import { INTERESTS } from '../lib/form';
+  import { getLevel, readStories, setLevel, setVia, type Level } from '../lib/visitor';
 
-  type Level = '8-12' | '13-18';
-  const data: {
-    objects: { id: string; name: string; interest: string; sky: SkyObject }[];
-    stories: { id: string; object: string; level: Level }[];
-  } = JSON.parse(document.getElementById('sky-data')!.textContent!);
+  type Obj = { id: string; name: string; interest: string; sky: SkyObject; focus: Focus };
+  type Story = { id: string; object: string; level: Level; culture: string; title: string };
+  const data: { objects: Obj[]; stories: Story[] } = JSON.parse(document.getElementById('sky-data')!.textContent!);
+  const byId = new Map(data.objects.map((o) => [o.id, o]));
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-  const form = document.getElementById('sky-form') as HTMLFormElement;
-  const $ = (id: string) => document.getElementById(id)!;
+  type View = { focus(f: Focus): Promise<void>; setTime(d: Date): Promise<void> };
+  const fig = document.querySelector<HTMLElement & { sky?: View }>('figure.sky')!;
+  const caption = (text: string) => (fig.querySelector('.caption')!.textContent = text);
+  const hourText = (h: number) => `${Math.floor(h) - 12}:${h % 1 ? '30' : '00'} de la noche`;
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const f = new FormData(form);
-    const level = f.get('level') as Level;
-    const interest = f.get('interest') as string;
-    const borough = f.get('borough') as string;
+  // ---- where everything is tonight (best moment of the evening, as sky.ts defines it)
+  const tonight = new Map<string, Tonight>();
+  const ready = Promise.all(data.objects.map(async (o) => tonight.set(o.id, await tonightFor(o.sky))));
 
-    track({ kind: 'form', level, interest, borough });
-
-    // Only objects that are up tonight, best placed first.
-    const placed = await Promise.all(data.objects.map(async (o) => ({ o, t: await tonightFor(o.sky) })));
-    const up = placed
-      .filter((x) => x.t.visible)
-      .sort((a, b) => b.t.alt - a.t.alt);
-    const match = up.find((x) => x.o.interest === interest);
-    const pick = match ?? up[0]; // nothing of that kind tonight: the best visible object instead
-
-    const note = $('result-note');
-    $('result').hidden = false;
-
-    if (!pick) {
-      note.hidden = true;
-      $('result-name').textContent = 'Esta noche no tenemos nada que recomendarte';
-      $('result-where').textContent = 'Ninguno de nuestros objetos está bien alto esta noche. Vuelve otro día.';
-      $('result-link').hidden = true;
-      return;
+  ready.then(() => {
+    const box = $('chips');
+    const up = data.objects
+      .filter((o) => tonight.get(o.id)!.visible)
+      .sort((a, b) => tonight.get(b.id)!.alt - tonight.get(a.id)!.alt);
+    for (const o of up) {
+      const chip = box.querySelector<HTMLElement>(`[data-id="${o.id}"]`)!;
+      chip.hidden = false;
+      box.append(chip); // highest first
     }
+    $('chips-loading').hidden = true;
+    $('chips-empty').hidden = up.length > 0;
+  });
 
-    const wanted = INTERESTS.find((i) => i.value === interest)?.label ?? interest;
-    note.hidden = Boolean(match);
-    // Say what is true. data.objects holds only objects with a story, so if one matches the
-    // interest, we have its story and it is just not up tonight; if none does, we lack the story.
-    const haveStory = data.objects.some((o) => o.interest === interest);
-    note.textContent = haveStory
-      ? 'Lo que elegiste no se ve bien esta noche desde la ciudad, así que te recomendamos esto, que sí está en el cielo:'
-      : `Todavía no tenemos una historia de ${wanted.toLowerCase()}, así que te recomendamos esto, que sí está en el cielo:`;
+  // ---- age, asked once
+  const pill = $<HTMLButtonElement>('level-pill');
+  const dialog = $<HTMLDialogElement>('age');
+  const showLevel = () => {
+    const l = getLevel();
+    pill.textContent = l ? `${l.replace('-', ' a ')} años ▾` : 'Elige tu edad ▾';
+  };
+  showLevel();
+  function askLevel(): Promise<Level | null> {
+    return new Promise((resolve) => {
+      dialog.returnValue = '';
+      dialog.addEventListener(
+        'close',
+        () => {
+          const v = dialog.returnValue;
+          if (v === '8-12' || v === '13-18') {
+            setLevel(v);
+            showLevel();
+            resolve(v);
+          } else resolve(null); // closed with Esc: nothing chosen
+        },
+        { once: true },
+      );
+      dialog.showModal();
+    });
+  }
+  pill.addEventListener('click', async () => {
+    const l = await askLevel();
+    if (l && current) renderCultures(l);
+  });
 
-    // One story of that object for the chosen level; if there are several cultures, any of them.
-    const options = data.stories.filter((s) => s.object === pick.o.id && s.level === level);
-    const story = options[Math.floor(Math.random() * options.length)] ?? data.stories.find((s) => s.object === pick.o.id);
+  // ---- tapping an object, in the sky or in the chips
+  const sheet = $('sheet');
+  const list = $('cultures');
+  const chooseBtn = $<HTMLButtonElement>('choose');
+  let current: Obj | null = null;
 
-    $('result-name').textContent = pick.o.name;
-    $('result-where').textContent = `Dónde mirar: ${describe(pick.t)}.`;
-    const link = $('result-link') as HTMLAnchorElement;
-    link.hidden = !story;
-    if (story) link.href = `/historias/${story.id}/`;
-    $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  fig.addEventListener('sky:pick', (e) => pick((e as CustomEvent<string>).detail, 'sky'));
+  $('chips').addEventListener('click', (e) => {
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('.chip');
+    if (chip) pick(chip.dataset.id!, 'chips');
+  });
+
+  async function pick(id: string, via: 'sky' | 'chips') {
+    const o = byId.get(id);
+    if (!o) return;
+    const level = getLevel() ?? (await askLevel());
+    if (!level) return;
+    track({ kind: 'pick', level, interest: o.interest, via });
+    current = o;
+
+    await ready;
+    const t = tonight.get(id)!;
+    // From a chip, show the sky at its best hour; from the sky, keep the sky you tapped.
+    if (via === 'chips') {
+      fig.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      await fig.sky?.setTime(eveningMoment(new Date(), t.hour));
+      caption(`Así se verá hoy a las ${hourText(t.hour)} · toca lo que brilla, desliza para girar`);
+    }
+    fig.sky?.focus(o.focus);
+
+    $('sheet-name').textContent = o.name;
+    $('sheet-where').textContent = t.visible
+      ? `Dónde mirar: ${describe(t)}.`
+      : 'Esta noche no sube lo suficiente para verlo bien desde la ciudad. Puedes leer su historia y buscarlo otra noche.';
+    renderCultures(level);
+    list.hidden = true;
+    chooseBtn.setAttribute('aria-expanded', 'false');
+    sheet.hidden = false;
+    if (via === 'sky') sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function optionsFor(level: Level) {
+    return data.stories.filter((s) => s.object === current!.id && s.level === level);
+  }
+
+  function renderCultures(level: Level) {
+    list.replaceChildren(
+      ...optionsFor(level).map((s) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = `/historias/${s.id}/`;
+        a.dataset.via = 'choose';
+        const c = document.createElement('span');
+        c.className = 'culture';
+        c.textContent = s.culture;
+        a.append(c, s.title);
+        li.append(a);
+        return li;
+      }),
+    );
+  }
+
+  chooseBtn.addEventListener('click', () => {
+    list.hidden = !list.hidden;
+    chooseBtn.setAttribute('aria-expanded', String(!list.hidden));
+  });
+
+  // Let the sky choose: a culture this phone hasn't read yet, if there is one.
+  $('surprise').addEventListener('click', () => {
+    const level = getLevel();
+    if (!current || !level) return;
+    const options = optionsFor(level);
+    const read = readStories();
+    const fresh = options.filter((s) => !read.has(s.id));
+    const pool = fresh.length ? fresh : options;
+    const story = pool[Math.floor(Math.random() * pool.length)];
+    if (!story) return;
+    setVia('surprise');
+    location.href = `/historias/${story.id}/`;
+  });
+
+  $('sheet-close').addEventListener('click', () => (sheet.hidden = true));
+
+  // Links remember how the visitor reached the story (counted once there, as `via`).
+  document.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-via]');
+    if (a) setVia(a.dataset.via as 'choose' | 'library');
   });
 </script>
 
 <style>
-  .lead { color: var(--muted); }
-  fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; }
-  legend { font-weight: 700; margin-bottom: 0.6rem; padding: 0; }
-  .pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .pills label { position: relative; }
-  /* The radio stays in the page for keyboards and screen readers; the pill is what you see. */
-  .pills input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .pills span {
-    display: inline-block;
-    padding: 0.6rem 1rem;
-    border: 2px solid var(--muted);
-    border-radius: 999px;
-  }
-  .pills input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--sky); font-weight: 700; }
-  .pills input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 2px; }
-  select {
-    width: 100%;
-    padding: 0.75rem;
-    font: inherit;
-    color: var(--text);
-    background: var(--panel);
-    border: 2px solid var(--muted);
-    border-radius: 0.5rem;
-  }
-  button[type='submit'], .cta {
-    display: block;
-    width: 100%;
-    padding: 1rem;
-    font: inherit;
-    font-weight: 700;
-    text-align: center;
-    text-decoration: none;
-    color: var(--sky);
-    background: var(--accent);
-    border: 0;
+  .level-pill {
+    margin-top: var(--s1);
+    padding: var(--s2) var(--s3);
+    font: italic 500 0.95rem/1 var(--font-display);
+    color: var(--gold);
+    background: rgba(3, 5, 15, 0.6);
+    border: 1px solid var(--line);
     border-radius: 999px;
     cursor: pointer;
   }
-  #result { margin-top: 2rem; padding: 1.25rem; background: var(--panel); border-radius: 0.75rem; }
-  #result h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }
-  .note { color: var(--muted); font-size: 0.95rem; margin-top: 0; }
-  .all { margin-top: 2.5rem; color: var(--muted); }
-  .all summary { cursor: pointer; }
+  .sheet {
+    position: relative;
+    margin-top: calc(-1 * var(--s6));
+    padding: var(--s5) var(--s4);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 -12px 40px rgba(3, 5, 15, 0.8);
+  }
+  .sheet h2 { font-size: 1.9rem; margin: var(--s1) 0 var(--s2); }
+  .close {
+    position: absolute;
+    top: var(--s2);
+    right: var(--s2);
+    width: 44px;
+    height: 44px;
+    font-size: 1.6rem;
+    line-height: 1;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s4); }
+  /* Gold outline, not a gold block: it reads at night without glaring. */
+  .action {
+    padding: var(--s4) var(--s2);
+    font: 600 1.05rem/1.2 var(--font-display);
+    white-space: nowrap;
+    text-align: center;
+    color: var(--gold);
+    background: var(--gold-soft);
+    border: 1.5px solid var(--gold);
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 0 24px rgba(242, 198, 109, 0.18);
+  }
+  .action.quiet { background: none; border-color: var(--line); color: var(--text); box-shadow: none; }
+  .action:hover { background: rgba(242, 198, 109, 0.24); }
+  .cultures { list-style: none; margin: var(--s4) 0 0; padding: 0; }
+  .cultures li { border-top: 1px solid var(--line); }
+  .cultures :global(a) { display: block; padding: var(--s3) 0; text-decoration: none; }
+  .cultures :global(.culture) { display: block; font: italic 500 0.9rem/1.2 var(--font-display); color: var(--muted); }
+  .tonight { margin-top: var(--s6); }
+  .tonight .kicker { font-size: 1.05rem; margin-bottom: var(--s3); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 44px;
+    padding: var(--s2) var(--s4);
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--gold); color: var(--gold); }
+  .chip[hidden] { display: none; }
+  .muted, .privacy { color: var(--muted); font-size: 0.95rem; }
+  .privacy { margin-top: var(--s5); }
+  .library { margin-top: var(--s7); }
+  .library h2 { font-size: 1.5rem; margin: 0 0 var(--s4); }
+  .shelf { border-top: 1px solid var(--line); padding: var(--s4) 0 var(--s2); }
+  .shelf h3 { display: flex; align-items: center; gap: var(--s2); color: var(--gold); font-size: 1.2rem; margin: 0 0 var(--s2); }
+  .shelf ul { list-style: none; margin: 0; padding: 0; }
+  .shelf li { margin-bottom: var(--s2); }
   .meta { color: var(--muted); font-size: 0.9rem; }
-  li { margin-bottom: 0.75rem; }
+  .age {
+    width: min(26rem, calc(100vw - 2rem));
+    padding: var(--s5) var(--s4);
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .age::backdrop { background: rgba(3, 5, 15, 0.55); backdrop-filter: blur(2px); }
+  .age h2 { margin: 0 0 var(--s2); font-size: 1.6rem; }
+  .age p { margin: 0 0 var(--s4); color: var(--muted); font-size: 1rem; }
+  .age-card {
+    display: block;
+    width: 100%;
+    margin-top: var(--s3);
+    padding: var(--s4);
+    font: inherit;
+    font-size: 1rem;
+    text-align: left;
+    color: var(--muted);
+    background: var(--sky);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .age-card:hover, .age-card:focus-visible { border-color: var(--gold); }
+  .age-big { display: block; font: 600 1.35rem/1.3 var(--font-display); color: var(--gold); }
 </style>

@@ -1,4 +1,7 @@
 ---
+import '@fontsource-variable/fraunces/wght.css';
+import '@fontsource-variable/fraunces/wght-italic.css';
+
 interface Props {
   title: string;
 }
@@ -10,6 +13,7 @@ const { title } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#03050f" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
     <title>{title}</title>
@@ -27,26 +31,41 @@ const { title } = Astro.props;
 </html>
 
 <style is:global>
-  /* Dark and calm: the page is read outdoors at night, so no bright surfaces. */
+  /* Night sky, and a page you read outdoors at night: dark surfaces, warm gold that doesn't glare. */
   :root {
-    --sky: #0b1020;
-    --panel: #151b30;
-    --text: #e8e6df;
-    --muted: #a3a8bd;
-    --accent: #f2c66d;
+    --sky-0: #03050f; /* deepest sky, page background */
+    --sky: #0a1230;
+    --panel: #0e1638; /* cards and the form */
+    --line: #2a3566; /* hairlines, like a star chart */
+    --text: #efe9dc;
+    --muted: #a9b0cf;
+    --gold: #f2c66d; /* constellation lines, selected options, actions */
+    --gold-soft: rgba(242, 198, 109, 0.14);
+    --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+    --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
+    --radius: 14px;
   }
   * { box-sizing: border-box; }
+  html { background: var(--sky-0); }
   body {
     margin: 0;
-    background: var(--sky);
     color: var(--text);
-    font: 1.125rem/1.65 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font: 1.125rem/1.65 var(--font-body);
+    overflow-x: hidden;
   }
   main {
     max-width: 38rem;
     margin: 0 auto;
-    padding: 1.5rem 1.25rem 4rem;
+    padding: 0 1.25rem 4rem;
   }
-  a { color: var(--accent); }
-  h1 { font-size: 1.75rem; line-height: 1.25; margin: 0.5rem 0 1rem; }
+  a { color: var(--gold); }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: var(--s2) 0 var(--s4); }
+  .kicker {
+    font: italic 500 0.95rem/1.2 var(--font-display);
+    color: var(--gold);
+    margin: 0;
+  }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 </style>

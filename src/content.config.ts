@@ -64,6 +64,7 @@ const objects = defineCollection({
       kind: z.literal('fixed'),
       ra: z.number().min(0).max(24), // right ascension, hours
       dec: z.number().min(-90).max(90), // declination, degrees
+      constellation: z.string().regex(/^[A-Z][A-Za-z]{1,2}$/), // IAU code, e.g. Ori: drawn brighter on the map
       source: z.object({ title: z.string().min(1), url: z.url() }),
     }),
     z.object({
