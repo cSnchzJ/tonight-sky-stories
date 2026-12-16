@@ -5,6 +5,7 @@ import SkyView from '../../components/SkyView.astro';
 import InterestIcon from '../../components/InterestIcon.astro';
 import { skyObject } from '../../lib/sky';
 import { BOROUGHS } from '../../lib/form';
+import { campaignOf } from '../../lib/campaigns';
 import type { Focus } from '../../lib/skyview';
 
 // One static page per story: /historias/pleyades/mexica-8-12/
@@ -22,6 +23,7 @@ const focus: Focus =
   o.kind === 'fixed'
     ? { kind: 'fixed', ra: o.ra, dec: o.dec, constellation: o.constellation, label: o.name }
     : { kind: 'body', body: o.body, label: o.name };
+const campaign = campaignOf(culture);
 // The same object seen by other cultures, at the same reading level.
 const others = all.filter((s) => s.data.object.id === object.id && s.data.level === level && s.id !== story.id);
 ---
@@ -56,6 +58,12 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
         </button>
         <div class="found-done" hidden>
           <p class="found-yes">¡Bien hecho! Ya viste lo mismo que vieron ellos.</p>
+        {campaign && (
+          <p class="seal-won">
+            Ganaste un sello de la campaña <strong>{campaign.name}</strong>.
+            <a href="/campanas/">Ver tus campañas →</a>
+          </p>
+        )}
           <!-- Optional, after the fact: where they really were. No other question is asked. -->
           <form class="where-form" id="where-form">
             <label for="borough">¿Desde dónde lo viste?</label>
@@ -129,7 +137,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
 
 <script>
   import { track } from '../../lib/events';
-  import { markRead, setVia, takeVia } from '../../lib/visitor';
+  import { markFound, markRead, setVia, takeVia } from '../../lib/visitor';
   import { describe, eveningMoment, getPlace, tonightFor } from '../../lib/sky';
 
   const tonightBox = document.querySelector<HTMLElement>('.tonight')!;
@@ -185,6 +193,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
     'click',
     () => {
       track({ kind: 'found', story_id, level });
+      markFound(story_id); // the campaign seal, kept on this phone
       button.hidden = true;
       box.querySelector<HTMLElement>('.found-done')!.hidden = false;
     },
@@ -318,6 +327,8 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
   #found[hidden] { display: none; }
   #found svg { width: 1.1em; height: 1.1em; }
   .found-yes { font: italic 600 1.1rem/1.4 var(--font-display); color: var(--gold); }
+  .seal-won { margin: var(--s2) 0 0; color: var(--muted); }
+  .seal-won strong { color: var(--text); }
   .where-form { margin-top: var(--s4); text-align: left; }
   .where-form[hidden] { display: none; }
   .where-form label { display: block; font: 600 1.05rem/1.3 var(--font-display); margin-bottom: var(--s2); }

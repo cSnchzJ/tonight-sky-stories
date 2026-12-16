@@ -49,6 +49,7 @@ const byObject = tappable.map((o) => ({
     <h1>¿Qué hay en el cielo esta noche?</h1>
     <button type="button" id="level-pill" class="level-pill">Elige tu edad ▾</button>
     <button type="button" id="place-pill" class="level-pill">Ciudad de México ▾</button>
+    <a href="/campanas/" class="level-pill campaigns-link">Campañas</a>
   </SkyView>
 
   <!-- What you tapped. Two ways in: choose a culture, or let the sky choose. -->
@@ -576,7 +577,8 @@ const byObject = tappable.map((o) => ({
   }
   .age-card:hover, .age-card:focus-visible { border-color: var(--gold); }
   .age-big { display: block; font: 600 1.35rem/1.3 var(--font-display); color: var(--gold); }
-  #place-pill { margin-left: var(--s1); }
+  #place-pill, .campaigns-link { margin-left: var(--s1); }
+  .campaigns-link { display: inline-block; text-decoration: none; border-color: var(--gold); }
   .place-label { display: block; margin: var(--s5) 0 var(--s2); font: 600 1rem/1.3 var(--font-display); }
   .age select {
     width: 100%;

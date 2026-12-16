@@ -1,0 +1,210 @@
+---
+// Campaigns: one per culture, one mission per object of the sky it told a story about.
+// Built from the stories; which seals are won and what is up tonight is worked out on the phone.
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import InterestIcon from '../components/InterestIcon.astro';
+import { CAMPAIGNS } from '../lib/campaigns';
+import { skyObject } from '../lib/sky';
+
+const stories = await getCollection('stories');
+const objects = await getCollection('objects');
+
+const campaigns = CAMPAIGNS.map((c) => {
+  const mine = stories.filter((s) => c.cultures.includes(s.data.culture));
+  const missions = objects
+    .filter((o) => mine.some((s) => s.data.object.id === o.id))
+    .map((o) => {
+      const of = mine.filter((s) => s.data.object.id === o.id);
+      const easy = of.find((s) => s.data.level === '8-12');
+      const deep = of.find((s) => s.data.level === '13-18');
+      return {
+        name: o.data.name,
+        interest: o.data.interest,
+        sky: skyObject(o.data),
+        ids: of.map((s) => s.id),
+        easy: easy && { id: easy.id, title: easy.data.title },
+        deep: deep && { id: deep.id, title: deep.data.title },
+      };
+    });
+  return { ...c, missions };
+}).filter((c) => c.missions.length > 0);
+const total = campaigns.reduce((n, c) => n + c.missions.length, 0);
+---
+
+<Base title="Campañas · Historias del cielo" wide>
+  <header class="top">
+    <a class="back" href="/">← El cielo de esta noche</a>
+    <p class="kicker">Historias del cielo</p>
+    <h1>Campañas</h1>
+    <p class="lead">
+      Cada cultura es una campaña y cada objeto del cielo, una misión. Lee la historia, sal a buscarlo y toca
+      «¡Lo encontré!» para ganar su sello. Tu avance se guarda solo en este teléfono.
+    </p>
+    <p class="tally" aria-live="polite"><span id="won">0</span> de {total} sellos</p>
+  </header>
+
+  <div class="campaigns">
+    {campaigns.map((c) => (
+      <section class="campaign" style={`--civ: ${c.color}`} aria-labelledby={`c-${c.id}`}>
+        <header>
+          <p class="material">{c.material}</p>
+          <h2 id={`c-${c.id}`}>{c.name}</h2>
+          <p class="progress"><span class="won">0</span> de {c.missions.length} {c.missions.length === 1 ? 'sello' : 'sellos'}</p>
+          <div class="bar" aria-hidden="true"><div class="fill"></div></div>
+        </header>
+        <ol class="missions">
+          {c.missions.map((m) => (
+            <li
+              class="mission"
+              data-ids={JSON.stringify(m.ids)}
+              data-easy={m.easy && JSON.stringify(m.easy)}
+              data-deep={m.deep && JSON.stringify(m.deep)}
+              data-sky={JSON.stringify(m.sky)}
+            >
+              <a class="mission-link" href={`/historias/${(m.easy ?? m.deep)!.id}/`}>
+                <span class="seal" aria-hidden="true">
+                  <svg viewBox="0 0 64 64">
+                    <circle class="disc" cx="32" cy="32" r="29" />
+                    <circle class="ring" cx="32" cy="32" r="29" />
+                    <circle class="ring inner" cx="32" cy="32" r="23" />
+                  </svg>
+                  <InterestIcon name={m.interest} />
+                </span>
+                <span class="m-text">
+                  <span class="m-name">{m.name}</span>
+                  <span class="m-story">{(m.easy ?? m.deep)!.title}</span>
+                  <span class="m-state">Buscando si se ve esta noche…</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<script>
+  import { describe, tonightFor, type SkyObject } from '../lib/sky';
+  import { foundStories, getLevel, readStories, setVia } from '../lib/visitor';
+
+  type Story = { id: string; title: string };
+  const found = foundStories();
+  const read = readStories();
+  const level = getLevel();
+  let won = 0;
+
+  for (const c of document.querySelectorAll<HTMLElement>('.campaign')) {
+    let cWon = 0;
+    const missions = [...c.querySelectorAll<HTMLElement>('.mission')];
+    for (const m of missions) {
+      const ids: string[] = JSON.parse(m.dataset.ids!);
+      const easy: Story | undefined = m.dataset.easy ? JSON.parse(m.dataset.easy) : undefined;
+      const deep: Story | undefined = m.dataset.deep ? JSON.parse(m.dataset.deep) : undefined;
+      // The story at the visitor's level, if there is one.
+      const story = (level === '13-18' ? deep ?? easy : easy ?? deep)!;
+      const link = m.querySelector<HTMLAnchorElement>('a')!;
+      link.href = `/historias/${story.id}/`;
+      m.querySelector('.m-story')!.textContent = story.title;
+      link.addEventListener('click', () => setVia('campaign'));
+
+      const state = m.querySelector<HTMLElement>('.m-state')!;
+      const isFound = ids.some((id) => found.has(id));
+      const isRead = ids.some((id) => read.has(id));
+      if (isFound) {
+        cWon++;
+        m.classList.add('found');
+        state.textContent = 'Sello ganado: lo encontraste en el cielo';
+        continue;
+      }
+      if (isRead) m.classList.add('read');
+      tonightFor(JSON.parse(m.dataset.sky!) as SkyObject).then((t) => {
+        const already = isRead ? ' Ya leíste su historia.' : '';
+        if (t.visible) {
+          m.classList.add('tonight');
+          const where = describe(t);
+          state.textContent = `Esta noche: ${where}.${already}`;
+        } else {
+          state.textContent = `Se abre otra noche: hoy no sube lo suficiente.${already}`;
+        }
+      });
+    }
+    won += cWon;
+    c.querySelector('.won')!.textContent = String(cWon);
+    c.querySelector<HTMLElement>('.fill')!.style.width = `${(100 * cWon) / missions.length}%`;
+  }
+  document.getElementById('won')!.textContent = String(won);
+</script>
+
+<style>
+  .top { padding: var(--s6) 0 var(--s4); max-width: 44rem; }
+  .back {
+    display: inline-block;
+    margin-bottom: var(--s4);
+    font: italic 500 0.95rem/1 var(--font-display);
+    color: var(--gold);
+    text-decoration: none;
+  }
+  .top h1 { font-size: 2.6rem; margin: var(--s1) 0 var(--s3); }
+  .lead { color: var(--muted); margin: 0 0 var(--s3); }
+  .tally { font: italic 600 1.2rem/1.3 var(--font-display); color: var(--gold); margin: 0; }
+  .tally span { font-size: 1.6rem; }
+
+  .campaigns { display: grid; gap: var(--s5); margin-top: var(--s5); }
+  @media (min-width: 960px) {
+    .campaigns { grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); }
+  }
+  .campaign {
+    padding: var(--s5) var(--s4);
+    background:
+      radial-gradient(circle at 100% 0, color-mix(in srgb, var(--civ) 18%, transparent), transparent 55%),
+      var(--panel);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--civ);
+    border-radius: var(--radius);
+  }
+  .material { margin: 0; font: italic 500 0.9rem/1.2 var(--font-display); color: var(--civ); }
+  .campaign h2 { font-size: 1.7rem; margin: var(--s1) 0 var(--s2); }
+  .progress { margin: 0 0 var(--s2); color: var(--muted); font-size: 0.95rem; }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--civ); transition: width 0.6s ease; }
+
+  .missions { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s2); }
+  .mission-link {
+    display: flex;
+    gap: var(--s3);
+    align-items: center;
+    padding: var(--s3);
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: 12px;
+  }
+  .mission-link:hover { border-color: var(--line); background: rgba(255, 255, 255, 0.02); }
+  .m-text { display: grid; gap: 2px; min-width: 0; }
+  .m-name { font: 600 1.15rem/1.25 var(--font-display); }
+  .m-story { color: var(--gold); font-size: 0.95rem; }
+  .m-state { color: var(--muted); font-size: 0.9rem; }
+
+  /* The seal: an empty dashed ring until you find the object, then stamped in the culture's colour. */
+  .seal { position: relative; flex: none; width: 64px; height: 64px; display: grid; place-items: center; color: var(--muted); }
+  .seal svg { position: absolute; inset: 0; }
+  .seal :global(.icon) { width: 26px; height: 26px; position: relative; }
+  .disc { fill: transparent; }
+  .ring { fill: none; stroke: var(--civ); stroke-width: 2; stroke-dasharray: 4 5; opacity: 0.55; }
+  .ring.inner { opacity: 0; }
+  .tonight .ring { opacity: 1; stroke-dasharray: none; }
+  .tonight .seal { color: var(--civ); }
+  .tonight .seal svg { animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { filter: drop-shadow(0 0 6px var(--civ)); } }
+  .found .seal { color: var(--sky-0); transform: rotate(-10deg); }
+  .found .seal svg { animation: none; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--civ) 60%, transparent)); }
+  .found .disc { fill: var(--civ); }
+  .found .ring { opacity: 1; stroke: #ffe2a8; stroke-dasharray: none; }
+  .found .ring.inner { opacity: 0.7; stroke: var(--sky-0); stroke-width: 1.2; stroke-dasharray: 2 3; }
+  .found .m-state { color: var(--civ); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) {
+    .tonight .seal svg { animation: none; filter: drop-shadow(0 0 6px var(--civ)); }
+  }
+</style>
