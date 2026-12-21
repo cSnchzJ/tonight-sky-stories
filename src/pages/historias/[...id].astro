@@ -50,9 +50,11 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
         <p><strong>Llévalo afuera.</strong> Escanéalo con tu teléfono y sal a buscarlo con la historia en la mano.</p>
       </div>
 
-      <!-- The main metric: someone went outside and found it. -->
+      <!-- The main metric: someone went outside and found it. The button stays hidden until the
+           browser knows the object is up tonight, so a "found" is never counted for a sky it isn't in. -->
       <div class="found" data-story={story.id} data-level={level}>
-        <button type="button" id="found">
+        <p class="found-later" hidden>Vuelve la noche en que se vea para marcarlo y ganar su sello.</p>
+        <button type="button" id="found" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 9.4 21.5 12l-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6z" fill="currentColor" /></svg>
           ¡Lo encontré!
         </button>
@@ -144,7 +146,8 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
   const where = tonightBox.querySelector<HTMLElement>('.tonight-where')!;
   const fig = document.querySelector<HTMLElement & { sky?: { setTime(d: Date): Promise<void> } }>('figure.sky')!;
 
-  tonightFor(JSON.parse(tonightBox.dataset.sky!)).then((t) => {
+  const tonight = tonightFor(JSON.parse(tonightBox.dataset.sky!));
+  tonight.then((t) => {
     where.textContent = t.visible
       ? `Dónde mirar esta noche: ${describe(t)}.`
       : 'Esta noche no se ve bien desde la ciudad. Guarda la historia para otra noche.';
@@ -209,6 +212,16 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
         showFound();
       },
       { once: true }, // one tap, one count
+    );
+    // Offer the button only when the object is up tonight; otherwise say when to come back.
+    tonight.then(
+      (t) => {
+        if (t.visible) button.hidden = false;
+        else box.querySelector<HTMLElement>('.found-later')!.hidden = false;
+      },
+      () => {
+        button.hidden = false; // the sky math failed: don't take the button away
+      },
     );
   }
 
@@ -337,6 +350,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
   }
   #found[hidden] { display: none; }
   #found svg { width: 1.1em; height: 1.1em; }
+  .found-later { margin: 0; color: var(--muted); }
   .found-yes { font: italic 600 1.1rem/1.4 var(--font-display); color: var(--gold); }
   .seal-won { margin: var(--s2) 0 0; color: var(--muted); }
   .seal-won strong { color: var(--text); }
