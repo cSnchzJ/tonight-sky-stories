@@ -137,7 +137,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
 
 <script>
   import { track } from '../../lib/events';
-  import { markFound, markRead, setVia, takeVia } from '../../lib/visitor';
+  import { foundStories, markFound, markRead, setVia, takeVia } from '../../lib/visitor';
   import { describe, eveningMoment, getPlace, tonightFor } from '../../lib/sky';
 
   const tonightBox = document.querySelector<HTMLElement>('.tonight')!;
@@ -189,18 +189,29 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
   });
 
   const button = box.querySelector<HTMLButtonElement>('#found')!;
-  button.addEventListener(
-    'click',
-    () => {
-      track({ kind: 'found', story_id, level });
-      markFound(story_id); // the campaign seal, kept on this phone
-      button.hidden = true;
-      box.querySelector<HTMLElement>('.found-done')!.hidden = false;
-    },
-    { once: true }, // one tap, one count
-  );
-
   const whereForm = document.getElementById('where-form') as HTMLFormElement;
+  const showFound = () => {
+    button.hidden = true;
+    box.querySelector<HTMLElement>('.found-done')!.hidden = false;
+  };
+
+  if (foundStories().has(story_id)) {
+    // Already found on this phone (its seal is kept): show it as found and count nothing.
+    // Reopening or reloading the story must not add another "found" or "where".
+    showFound();
+    whereForm.hidden = true;
+  } else {
+    button.addEventListener(
+      'click',
+      () => {
+        track({ kind: 'found', story_id, level });
+        markFound(story_id); // the campaign seal, kept on this phone
+        showFound();
+      },
+      { once: true }, // one tap, one count
+    );
+  }
+
   // Outside Mexico City the boroughs don't apply: one question about the city they chose.
   // (With "Tu ubicación" we don't know if it's CDMX, so the full list stays.)
   const place = getPlace();
