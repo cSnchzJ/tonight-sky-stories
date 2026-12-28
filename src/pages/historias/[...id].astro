@@ -1,10 +1,15 @@
 ---
-import { getCollection, getEntry, render } from 'astro:content';
+import { getCollection, getEntry } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import SkyView from '../../components/SkyView.astro';
+import StoryBanner from '../../components/StoryBanner.astro';
+import StoryChapter from '../../components/StoryChapter.astro';
+import StoryCard from '../../components/StoryCard.astro';
+import Dawn from '../../components/Dawn.astro';
+import { CHAPTERS } from '../../data/chapters';
 import InterestIcon from '../../components/InterestIcon.astro';
 import { skyObject } from '../../lib/sky';
-import { BOROUGHS } from '../../lib/form';
+import { BOROUGHS, levelLabel } from '../../lib/form';
 import { campaignOf } from '../../lib/campaigns';
 import type { Focus } from '../../lib/skyview';
 
@@ -15,7 +20,6 @@ export async function getStaticPaths() {
 }
 
 const { story, all } = Astro.props;
-const { Content } = await render(story);
 const { title, culture, level, sources, claims, audio } = story.data;
 const object = (await getEntry(story.data.object))!; // the reference is checked at build
 const o = object.data;
@@ -26,29 +30,38 @@ const focus: Focus =
 const campaign = campaignOf(culture);
 // The same object seen by other cultures, at the same reading level.
 const others = all.filter((s) => s.data.object.id === object.id && s.data.level === level && s.id !== story.id);
+
+// The text, block by block (paragraphs and lists), to spread it over the chapters. The build stops
+// if a story changes and its chapters no longer match.
+const blocks = story.rendered!.html.match(/<(p|ul|ol)>[\s\S]*?<\/\1>/g) ?? [];
+const chapters = CHAPTERS[story.id];
+const told = chapters ? chapters[chapters.length - 1].to + 1 : 0;
+if (!chapters || blocks.length !== told + 1) throw new Error(`${story.id}: ${blocks.length} blocks, chapters tell ${told} and must leave one to close`);
+const textOf = (from: number, to: number) => blocks.slice(from, to + 1).join('\n');
 ---
 
-<Base title={title} wide>
-  <!-- On a phone: sky, story, then "Sal a buscar". On a computer: the sky and "Sal a buscar"
-       stay fixed on the left while you read on the right. -->
-  <div class="layout">
-  <aside class="aside">
-    <SkyView mode="object" focus={focus}>
-      <a class="back" href="/">← El cielo de esta noche</a>
-    </SkyView>
+<Base title={title} description={`Una historia del cielo: ${o.name}, cultura ${culture}. Léela y sal a buscarlo esta noche.`} wide>
+  <article class="story" data-culture={campaign!.id}>
+    <StoryBanner object={object.id} campaign={campaign!.id}>
+      <p class="kicker"><InterestIcon name={o.interest} /> {o.name} · {culture[0].toUpperCase() + culture.slice(1)} · {levelLabel(level)}</p>
+      <h1>{title}</h1>
+    </StoryBanner>
+    {audio && <audio controls preload="none" src={audio}>Tu navegador no reproduce audio.</audio>}
 
-    <!-- Where to look tonight: computed in the browser, because the static page doesn't know the date. -->
-    <section class="tonight" data-sky={JSON.stringify(skyObject(o))}>
+    <div class="chapters">
+      {chapters.map((c, i) => <StoryChapter chapter={c} index={i} html={textOf(c.from, c.to)} />)}
+    </div>
+
+    <!-- The story is told in daylight; here night falls, and it's the reader's turn. -->
+    <section class="night" id="buscar">
+      <div class:list={['invite', { long: blocks[told].length > 260 }]} set:html={blocks[told]} />
+      <SkyView mode="object" focus={focus} />
+      <!-- Where to look tonight: computed in the browser, because the static page doesn't know the date. -->
+      <div class="tonight" data-sky={JSON.stringify(skyObject(o))}>
       <p class="kicker">Sal a buscar</p>
       <h2>{o.name}</h2>
       <p>{o.look}</p>
       <p class="tonight-where" hidden></p>
-
-      <!-- On a computer: take it outside. The same story on your phone, counted as channel "qr". -->
-      <div class="qr" hidden>
-        <div class="qr-code" role="img" aria-label="Código QR de esta historia"></div>
-        <p><strong>Llévalo afuera.</strong> Escanéalo con tu teléfono y sal a buscarlo con la historia en la mano.</p>
-      </div>
 
       <!-- The main metric: someone went outside and found it. The button stays hidden until the
            browser knows the object is up tonight, so a "found" is never counted for a sky it isn't in. -->
@@ -62,7 +75,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
           <p class="found-yes">¡Bien hecho! Ya viste lo mismo que vieron ellos.</p>
         {campaign && (
           <p class="seal-won">
-            Ganaste un sello de la campaña <strong>{campaign.name}</strong>.
+            Ganaste un sello de la campaña <strong>{campaign.name}</strong>.{' '}
             <a href="/campanas/">Ver tus campañas →</a>
           </p>
         )}
@@ -81,31 +94,31 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
           <p class="where-thanks" hidden>¡Gracias! Así sabemos desde dónde se ve el cielo de la ciudad.</p>
         </div>
       </div>
+
+      <!-- On a computer: take it outside. The same story on your phone, counted as channel "qr" or "<channel>-qr". -->
+      <div class="qr" hidden>
+        <div class="qr-code" role="img" aria-label="Código QR de esta historia"></div>
+        <p><strong>Llévalo afuera.</strong> Escanéalo con tu teléfono y sal a buscarlo con la historia en la mano.</p>
+      </div>
+      </div>
     </section>
-  </aside>
-
-  <header class="head">
-    <p class="kicker"><InterestIcon name={o.interest} /> {o.name} · {culture[0].toUpperCase() + culture.slice(1)} · {level} años</p>
-    <h1>{title}</h1>
-  </header>
-
-  {audio && <audio controls preload="none" src={audio}>Tu navegador no reproduce audio.</audio>}
-
-  <article class="story">
-    <Content />
   </article>
 
+  <!-- The story is several screens long: this stays at hand while you read, and when you come back
+       at night to say you found it. -->
+  <a class="go-find" href="#buscar">Sal a buscarlo ↓</a>
 
-  {others.length > 0 && (
-    <nav class="others" aria-label="Otras culturas">
-      <h2>¿Cómo lo veían otras culturas?</h2>
-      <ul>
-        {others.map((s) => (
-          <li><a href={`/historias/${s.id}/`} data-via="others"><span class="culture">{s.data.culture}</span> {s.data.title}</a></li>
-        ))}
-      </ul>
-    </nav>
-  )}
+  <div class="after">
+    {others.length > 0 && (
+      <nav class="others" aria-label="Otras culturas">
+        <h2>¿Cómo lo veían otras culturas?</h2>
+        <ul>
+          {others.map((s) => (
+            <li><StoryCard object={object.id} campaign={campaignOf(s.data.culture)!.id} kicker={s.data.culture[0].toUpperCase() + s.data.culture.slice(1)} title={s.data.title} href={`/historias/${s.id}/`} via="others" /></li>
+          ))}
+        </ul>
+      </nav>
+    )}
 
   <!-- <details> opens and closes without JavaScript, so it works on any phone. -->
   <details>
@@ -134,17 +147,19 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
       ))}
     </ul>
   </details>
+
+    <Dawn />
   </div>
 </Base>
 
 <script>
-  import { track } from '../../lib/events';
+  import { qrChannel, track } from '../../lib/events';
   import { foundStories, markFound, markRead, setVia, takeVia } from '../../lib/visitor';
   import { describe, eveningMoment, getPlace, tonightFor } from '../../lib/sky';
 
   const tonightBox = document.querySelector<HTMLElement>('.tonight')!;
   const where = tonightBox.querySelector<HTMLElement>('.tonight-where')!;
-  const fig = document.querySelector<HTMLElement & { sky?: { setTime(d: Date): Promise<void> } }>('figure.sky')!;
+  const fig = document.querySelector<HTMLElement & { sky?: { setTime(d: Date): Promise<void>; setInset(px: number): void } }>('figure.sky')!;
 
   const tonight = tonightFor(JSON.parse(tonightBox.dataset.sky!));
   tonight.then((t) => {
@@ -155,7 +170,10 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
 
     // Draw the sky at that object's best moment tonight.
     const best = eveningMoment(new Date(), t.hour);
-    const show = () => fig.sky?.setTime(best);
+    const show = () => {
+      if (matchMedia('(min-width: 960px)').matches) fig.sky?.setInset(300); // the card covers the right
+      return fig.sky?.setTime(best);
+    };
     if (fig.sky) show();
     else fig.addEventListener('sky:ready', show, { once: true });
     fig.querySelector('.caption')!.textContent = t.visible
@@ -167,7 +185,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
   if (matchMedia('(min-width: 960px)').matches) {
     import('qrcode-generator').then(({ default: qrcode }) => {
       const qr = qrcode(0, 'M');
-      qr.addData(`${location.origin}${location.pathname}?src=qr`);
+      qr.addData(`${location.origin}${location.pathname}?src=${qrChannel()}`);
       qr.make();
       const n = qr.getModuleCount();
       let d = '';
@@ -180,6 +198,12 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
       box.hidden = false;
     });
   }
+
+  // The shortcut leaves once "Sal a buscar" is on screen or already behind you. The huge top margin
+  // makes both cases count as "in view", so it also comes back after a jump to the top.
+  const goFind = document.querySelector<HTMLElement>('.go-find')!;
+  new IntersectionObserver(([e]) => goFind.classList.toggle('away', e.isIntersecting), { rootMargin: '99999px 0px 0px 0px' })
+    .observe(document.getElementById('buscar')!);
 
   const box = document.querySelector<HTMLElement>('.found')!;
   const story_id = box.dataset.story!;
@@ -251,26 +275,146 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
 </script>
 
 <style>
-  .back {
-    display: inline-block;
-    padding: var(--s2) var(--s3);
-    font: italic 500 0.95rem/1 var(--font-display);
+  .story { display: block; }
+  audio { display: block; width: min(100%, 38rem); margin: var(--s5) auto; }
+
+  /* Night falls: the band is cut like the others, and the real sky opens behind. */
+  .night { --bg: #101a4a; position: relative; width: 100vw; margin-left: calc(50% - 50vw); background: linear-gradient(#1a2766, #0a1230 24rem, #10194a); scroll-margin-top: -9rem; }
+  .night::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 26px; background: #1a2766; -webkit-mask: var(--edge) repeat-x bottom / auto 100%; mask: var(--edge) repeat-x bottom / auto 100%; }
+  .invite { max-width: 44rem; margin: 0 auto; padding: 2.6rem 1.25rem 1.8rem; font: 500 1.45rem/1.45 var(--font-display); text-align: center; text-wrap: balance; }
+  .invite.long { font-size: 1.2rem; text-wrap: pretty; }
+  .invite :global(p) { margin: 0; }
+  .invite :global(strong) { color: var(--gold); }
+  .tonight {
+    position: relative;
+    z-index: 1;
+    width: min(100% - 2rem, 30rem);
+    margin: -3.2rem auto 0;
+    padding: var(--s5);
+    background: rgba(23, 34, 88, 0.94);
+    border: 1.5px solid rgba(242, 198, 109, 0.55);
+    border-radius: 22px;
+    box-shadow: 0 20px 50px rgba(3, 5, 25, 0.6);
+  }
+  .tonight h2 { font-size: 1.9rem; margin: var(--s1) 0 var(--s2); }
+  .tonight p { margin: var(--s2) 0; }
+  .tonight-where { font-weight: 600; }
+  .qr[hidden] { display: none; }
+  .qr { display: flex; gap: var(--s4); align-items: center; margin: var(--s4) 0 0; }
+  .qr-code { flex: none; width: 112px; height: 112px; }
+  .qr-code :global(svg) { display: block; width: 100%; height: 100%; border-radius: 6px; }
+  .qr p { margin: 0; font-size: 0.95rem; color: var(--muted); }
+  .qr strong { color: var(--text); }
+
+  .found { margin-top: var(--s5); text-align: center; }
+  /* Gold outline, not a gold block: you tap it outdoors, with your eyes used to the dark. */
+  #found {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s2);
+    width: 100%;
+    padding: var(--s4);
+    font: 600 1.35rem/1.2 var(--font-display);
+    color: var(--gold);
+    background: var(--gold-soft);
+    border: 1.5px solid var(--gold);
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 0 24px rgba(242, 198, 109, 0.18);
+  }
+  #found[hidden] { display: none; }
+  #found svg { width: 1.1em; height: 1.1em; }
+  .found-yes { font: italic 600 1.1rem/1.4 var(--font-display); color: var(--gold); }
+  .seal-won { margin: var(--s2) 0 0; color: var(--muted); }
+  .seal-won strong { color: var(--text); }
+  .where-form { margin-top: var(--s4); text-align: left; }
+  .where-form[hidden] { display: none; }
+  .where-form label { display: block; font: 600 1.05rem/1.3 var(--font-display); margin-bottom: var(--s2); }
+  .where-form select[hidden] { display: none; }
+  .where-form select {
+    width: 100%;
+    min-height: 48px;
+    padding: var(--s3) var(--s4);
+    font: inherit;
+    color: var(--text);
+    background: var(--sky);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+  }
+  .where-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s3); }
+  .where-send, .where-skip {
+    min-height: 48px;
+    font: 600 1rem/1.2 var(--font-display);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .where-send { color: var(--gold); background: var(--gold-soft); border: 1.5px solid var(--gold); }
+  .where-skip { color: var(--muted); background: none; border: 1.5px solid var(--line); }
+  .where-thanks { color: var(--muted); }
+
+  .go-find {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--s4) + env(safe-area-inset-bottom));
+    z-index: 5;
+    translate: -50% 0;
+    padding: var(--s3) var(--s5);
+    font: 600 1.05rem/1.2 var(--font-display);
+    white-space: nowrap;
+    color: #ffe2a8;
+    text-decoration: none;
+    background: #1a2766;
+    border: 1.5px solid var(--gold);
+    border-radius: 999px;
+    box-shadow: 0 6px 24px rgba(3, 5, 15, 0.45);
+    transition: opacity 0.2s, visibility 0.2s;
+  }
+  .go-find.away { opacity: 0; visibility: hidden; }
+
+  /* And then it dawns, as on the cover. */
+  .after {
+    width: 100vw;
+    margin: 0 0 -4rem calc(50% - 50vw);
+    padding: 4rem max(1.25rem, calc(50vw - 37rem)) 0;
+    background: linear-gradient(#10194a 0, #2f2c70 24%, #6a4380 48%, #a9557a 66%, #e58a62 82%, #f8c98a 94%);
+  }
+  .others h2 { font-size: 1.8rem; line-height: 1.15; margin: 0 0 var(--s5); }
+  .others ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); }
+  .others li { display: grid; }
+  .after details { margin-top: 3rem; }
+  @media (min-width: 960px) {
+    .night { scroll-margin-top: 0; }
+    /* The sky takes the whole width; words on its left, "Sal a buscar" on its right. */
+    .night :global(figure.sky) { height: 46rem; }
+    .invite { position: absolute; z-index: 1; left: max(3rem, calc(50vw - 37rem)); top: 5rem; width: 19rem; padding: 0; text-align: left; font-size: 1.6rem; text-shadow: 0 1px 12px rgba(3, 5, 25, 0.9); }
+    .invite.long { font-size: 1.25rem; }
+    .tonight { position: absolute; right: max(3rem, calc(50vw - 37rem)); top: 3.5rem; width: 23rem; margin: 0; }
+    .go-find { left: auto; right: 2rem; bottom: 2rem; translate: none; font-size: 1.15rem; }
+    .after { margin-bottom: -5rem; }
+    .others ul { grid-template-columns: repeat(2, minmax(0, 26rem)); gap: 1.6rem; }
+    .others h2 { font-size: 2.4rem; }
+  }
+  details { order: 6; }
+  .tonight { scroll-margin-top: 9rem; } /* leaves some of its sky in view */
+  .go-find {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--s4) + env(safe-area-inset-bottom));
+    z-index: 5;
+    translate: -50% 0;
+    padding: var(--s3) var(--s5);
+    font: 600 1.05rem/1.2 var(--font-display);
+    white-space: nowrap;
     color: var(--gold);
     text-decoration: none;
-    background: rgba(3, 5, 15, 0.6);
-    border: 1px solid var(--line);
+    background: var(--panel); /* outline, not a gold block: it is read in the dark */
+    border: 1.5px solid var(--gold);
     border-radius: 999px;
+    box-shadow: 0 6px 24px rgba(3, 5, 15, 0.8);
+    transition: opacity 0.2s, visibility 0.2s;
   }
-  /* Phone: one column, in reading order. The aside's children join it. */
-  .layout { display: flex; flex-direction: column; }
-  .aside { display: contents; }
-  .aside > :global(figure) { order: 0; }
-  .head { order: 1; }
-  audio { order: 2; }
-  .story { order: 3; }
-  .tonight { order: 4; }
-  .others { order: 5; }
-  details { order: 6; }
+  .go-find.away { opacity: 0; visibility: hidden; }
   .qr[hidden] { display: none; }
   .qr { display: flex; gap: var(--s4); align-items: center; margin: var(--s4) 0 0; }
   .qr-code { flex: none; width: 112px; height: 112px; }
@@ -285,7 +429,7 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
       grid-template-columns: minmax(0, 1fr) minmax(0, 38rem);
       column-gap: 4rem;
       align-items: start;
-      padding-top: var(--s5);
+      padding-top: 3rem;
     }
     .aside {
       display: block;
@@ -299,36 +443,18 @@ const others = all.filter((s) => s.data.object.id === object.id && s.data.level 
       scrollbar-width: thin;
     }
     .layout > :not(.aside) { grid-column: 2; }
+    .go-find { display: none; } /* "Sal a buscar" is always beside the story */
     .aside :global(figure.sky) {
       width: 100%;
       margin: 0;
-      height: min(44vh, 460px);
+      height: min(34vh, 420px);
       border: 1px solid var(--line);
       border-radius: var(--radius);
       overflow: hidden;
     }
     .aside .tonight { margin-top: var(--s4); }
-    .layout .head { margin-top: 0; }
-    .head h1 { font-size: 2.6rem; }
   }
-  .head { margin-top: var(--s5); }
-  .head .kicker { display: flex; align-items: center; gap: var(--s2); }
   audio { width: 100%; margin-bottom: var(--s4); }
-  /* An illustrated book: the first letter is a gold initial. */
-  .story :global(p:first-of-type)::first-letter {
-    float: left;
-    font: 600 3.4em/0.85 var(--font-display);
-    color: var(--gold);
-    margin: 0.08em 0.1em 0 0;
-  }
-  .tonight {
-    margin-top: var(--s6);
-    padding: var(--s5) var(--s4);
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
-  .tonight h2 { font-size: 1.6rem; margin: var(--s1) 0 var(--s2); }
   .tonight p { margin: var(--s2) 0; }
   .tonight-where { font-weight: 600; }
   .found { margin-top: var(--s5); text-align: center; }

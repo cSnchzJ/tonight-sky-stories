@@ -1,13 +1,22 @@
 ---
 import '@fontsource-variable/fraunces/wght.css';
 import '@fontsource-variable/fraunces/wght-italic.css';
+import '../styles/materials.css';
 
 interface Props {
   title: string;
+  /** What a link preview says (WhatsApp, LinkedIn) and what a search engine shows. */
+  description?: string;
   /** On a computer, use the screen's width (pages with their own desktop layout). */
   wide?: boolean;
 }
-const { title, wide = false } = Astro.props;
+const {
+  title,
+  description = 'Elige algo que de verdad se ve hoy en el cielo, descubre qué contaban de él distintas culturas y sal a buscarlo.',
+  wide = false,
+} = Astro.props;
+const page = new URL(Astro.url.pathname, Astro.site);
+const preview = new URL('/vista-previa.jpg', Astro.site);
 ---
 
 <html lang="es">
@@ -18,7 +27,20 @@ const { title, wide = false } = Astro.props;
     <meta name="theme-color" content="#03050f" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Historias del cielo" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={page} />
+    <meta property="og:image" content={preview} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="El cielo nocturno ilustrado sobre los volcanes y los edificios de la Ciudad de México" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <main class:list={[{ wide }]}>
@@ -50,6 +72,7 @@ const { title, wide = false } = Astro.props;
   }
   * { box-sizing: border-box; }
   html { background: var(--sky-0); }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   body {
     margin: 0;
     color: var(--text);

@@ -1,0 +1,134 @@
+---
+// The drawing on each story's card, in the ink of its culture's material (see campaigns.ts).
+// Every drawing shows something the story itself tells and sources: the hill of the New Fire,
+// the rabbit on the Moon, Babylon's trapezoid, Jupiter's twelve years, the three stars of Shen.
+// Stars are where they really are (north up, east left), as on the sky map.
+interface Props {
+  object: string;
+  campaign: string;
+  /** Only the stars, for a scene that brings its own land and sea. */
+  bare?: boolean;
+}
+const { object, campaign, bare = false } = Astro.props;
+
+type P = [x: number, y: number, r: number];
+// Orion: Betelgeuse, Bellatrix, Mintaka, Alnilam, Alnitak, Saiph, Rigel, Meissa.
+const orion: P[] = [[59, 41, 7], [119, 49, 5], [106, 102, 4.5], [97, 110, 4.5], [88, 116, 4.5], [74, 177, 4.5], [141, 166, 7.5], [100, 21, 3.5]];
+const orionLines = 'M59 41 100 21 119 49 59 41 88 116 74 177 141 166 106 102 119 49M88 116 97 110 106 102';
+// Pleiades. The seven sisters: Alcyone, Electra, Maia, Merope, Taygeta, Celaeno, Asterope...
+const sisters: P[] = [[62, 122, 9], [127, 121, 7], [103, 93, 7], [91, 139, 6.5], [119, 82, 6], [129, 102, 5], [101, 72, 4.5]];
+// ...and their parents, Atlas and Pleione: nine stars, as some iwi count Matariki.
+const parents: P[] = [[20, 128, 7], [19, 118, 4.5]];
+const twelve = Array.from({ length: 12 }, (_, i) => {
+  const a = (i * Math.PI) / 6 - Math.PI / 2;
+  return [100 + 66 * Math.cos(a), 100 + 66 * Math.sin(a)];
+});
+const key = `${object}/${campaign}`;
+---
+
+<svg class="art" viewBox={bare ? (object === 'orion' ? '50 20 100 84' : '10 10 180 120') : '0 0 200 200'} aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <filter id="hand" color-interpolation-filters="sRGB" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="2" /><feDisplacementMap in="SourceGraphic" scale="3.2" /></filter>
+  <g filter={campaign === 'maori' ? undefined : 'url(#hand)'}>
+  {key === 'pleyades/mexica' && (
+    <>
+      <path class="ink" d="M8 172H192M16 172C40 170 54 150 66 128 78 106 88 96 100 96s22 10 34 32c12 22 26 42 50 44" />
+      <path class="ink thin" d="M72 142c10-7 19-9 28-9s18 2 28 9" />
+      {[[80, 44], [98, 34], [116, 42], [104, 56], [122, 24], [84, 24]].map(([x, y]) => <circle class="dot" cx={x} cy={y} r="6" />)}
+      <path d="M100 98c-15-8-13-22-1-38 3 12 18 16 12 30-2 5-6 7-11 8z" fill="#d2481f" />
+    </>
+  )}
+  {key === 'luna/mexica' && (
+    <>
+      <circle cx="100" cy="100" r="76" fill="#efe3c4" />
+      <circle class="ink" cx="100" cy="100" r="76" />
+      <g transform="translate(-144 -12) scale(1.22)">
+        <path class="red" d="M228 128C234 110 226 96 212 92 208 80 202 66 190 56 185 53 182 57 186 62 192 70 196 80 197 91 185 95 175 104 172 116 170 125 176 131 186 131Z" />
+        <path class="red" d="M206 90C208 76 212 62 222 54 226 52 228 56 225 60 218 70 214 80 213 92" />
+        <circle class="dot" cx="190" cy="104" r="3" />
+      </g>
+    </>
+  )}
+  {object === 'orion' && campaign === 'grecia-roma' && (
+    <>
+      <path class="ink thin" d={orionLines} />
+      {orion.map(([x, y, r]) => <circle class="fill" cx={x} cy={y} r={r} />)}
+    </>
+  )}
+  {key === 'pleyades/grecia-roma' && sisters.map(([x, y, r]) => (
+    <path class="fill" transform={`translate(${x + 4} ${y - 4}) scale(${r / 4.2})`} d="M0-9 1.8-1.8 9 0 1.8 1.8 0 9-1.8 1.8-9 0-1.8-1.8z" />
+  ))}
+  {key === 'luna/grecia-roma' && (
+    <>
+      <circle class="ink" cx="100" cy="100" r="66" />
+      <path class="fill" d="M100 34a66 66 0 0 0 0 132z" />
+      {[0, 30, 60, 90, 120, 150, 180].map((a) => <path class="ink thin" d="M180 100h14" transform={`rotate(${a - 90} 100 100)`} />)}
+    </>
+  )}
+  {key === 'jupiter/grecia-roma' && (
+    <>
+      <circle class="fill" cx="100" cy="100" r="58" />
+      <g stroke="var(--bg)" stroke-width="7"><path d="M52 82h96M46 100h108M54 122h92" /></g>
+      <circle class="ink thin" cx="100" cy="100" r="80" stroke-dasharray="2 12" />
+    </>
+  )}
+  {key === 'orion/china' && (
+    <>
+      <circle class="gold" cx="100" cy="92" r="62" />
+      {[64, 100, 136].map((x) => <circle cx={x} cy="92" r="9" fill="var(--bg)" />)}
+      <path class="line" d="M4 182c18-22 42-22 54-2M34 178c14-14 34-14 44 4M122 182c14-20 38-20 52 0M150 180c12-14 34-14 46 2" />
+    </>
+  )}
+  {key === 'luna/china' && (
+    <>
+      <circle class="gold" cx="100" cy="92" r="72" />
+      <g fill="var(--bg)" transform="translate(100 98)">
+        <ellipse cx="6" cy="20" rx="27" ry="20" /><circle cx="-20" cy="2" r="13" /><circle cx="35" cy="24" r="6" />
+        <ellipse cx="-15" cy="-25" rx="5" ry="18" transform="rotate(12 -15 -25)" /><ellipse cx="-27" cy="-23" rx="5" ry="18" transform="rotate(-8 -27 -23)" />
+      </g>
+      <path class="line" d="M4 184c18-22 42-22 54-2M34 180c14-14 34-14 44 4M122 184c14-20 38-20 52 0" />
+    </>
+  )}
+  {key === 'jupiter/china' && (
+    <>
+      <circle class="line" cx="100" cy="100" r="66" />
+      {twelve.map(([x, y], i) => <circle class={i ? 'line on-bg' : 'gold'} cx={x} cy={y} r={i ? 8 : 15} />)}
+      <circle class="gold" cx="100" cy="100" r="6" />
+    </>
+  )}
+  {key === 'jupiter/babilonica' && (
+    <>
+      <path d="M34 156V56l132 44v56z" fill="rgba(58,36,20,.16)" />
+      {[56, 78, 100, 122, 144].map((x) => <path class="ink thin" d={`M${x} 156V${56 + (x - 34) / 3}`} />)}
+      <path class="ink" d="M34 156V56l132 44v56z" />
+      <circle class="fill" cx="34" cy="56" r="9" />
+    </>
+  )}
+  {key === 'pleyades/maori' && (
+    <>
+      <g transform="translate(20 -36)">
+        {[...sisters, ...parents].map(([x, y, r]) => <><circle cx={x} cy={y} r={r * 1.9} fill="rgba(234,250,240,.16)" /><circle cx={x} cy={y} r={r * 0.8} fill="#f4fbef" /></>)}
+      </g>
+      {!bare && <path class="line" d="M-20 150c20-14 34-14 50 0s34 14 50 0 34-14 50 0 34 14 50 0 34-14 50 0M-20 176c20-14 34-14 50 0s34 14 50 0 34-14 50 0 34 14 50 0 34-14 50 0" />}
+    </>
+  )}
+  {key === 'orion/seri' && (
+    <>
+      {[[124, 46], [100, 62], [76, 78]].map(([x, y]) => <path class="fill" transform={`translate(${x} ${y}) scale(1.5)`} d="M0-10 2-2 10 0 2 2 0 10-2 2-10 0-2-2z" />)}
+      {!bare && <path class="fill" d="M-20 142 24 120l22 8 30-26 26 18 22-8 34 22 62 6v8z" />}
+      {!bare && <path class="ink thin" d="M-10 160H60M84 160h80M20 176h70M118 176h70" />}
+    </>
+  )}
+  </g>
+</svg>
+
+<style>
+  .art { display: block; width: 100%; height: 100%; }
+  .ink { stroke: var(--ink); stroke-width: 6; }
+  .thin { stroke-width: 3.5; }
+  .fill { fill: var(--ink); }
+  .red { stroke: #a3241a; stroke-width: 4; }
+  .dot { fill: #a3241a; }
+  .gold { fill: var(--accent); }
+  .line { stroke: var(--accent); stroke-width: 3.5; }
+  .on-bg { fill: var(--bg); }
+</style>

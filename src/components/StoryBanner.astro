@@ -1,0 +1,194 @@
+---
+// The top of a story: a scene made of its culture's own material, with the title written on it.
+// Each culture has a different composition, not just a different colour:
+//   Mexica          a folding book of amate, opened flat, with a rough painted edge
+//   Greece and Rome a vase: the frieze between two borders, the title on the black glaze
+//   China           a silk scroll between its rollers
+//   Babylon         a clay tablet, ruled and pressed, lying on a dark table
+//   Maori           the sea just before dawn, when Matariki returns in midwinter
+//   Seri            the coast of the gulf at dusk, with an island on the horizon
+// Symbols are only ones the stories themselves tell and source: Marduk's spade, the characters
+// 參 (Shen, Orion) and 歲 (the year star, Jupiter). No writing is imitated.
+import StoryArt from './StoryArt.astro';
+interface Props {
+  object: string;
+  campaign: string;
+}
+const { object, campaign } = Astro.props;
+const glyph = campaign === 'china' ? { orion: '參', jupiter: '歲' }[object] : undefined;
+// Around Orion's vase, who stands with him on Achilles' shield in the story (Iliad 18): the Bear,
+// who watches him, and the Pleiades. Real shapes.
+const spark = 'M0-9 1.8-1.8 9 0 1.8 1.8 0 9-1.8 1.8-9 0-1.8-1.8z';
+const frieze: [number, number, number][][] | undefined =
+  campaign === 'grecia-roma' && object === 'orion'
+    ? [
+        [[164, 66, 7], [165, 98, 6], [122, 114, 6], [104, 94, 5], [72, 100, 7], [46, 94, 6], [27, 60, 7]],
+        [[66, 118, 8], [131, 117, 6], [107, 89, 6], [95, 135, 6], [123, 78, 5], [133, 98, 4.5], [105, 68, 4]],
+      ]
+    : undefined;
+const landscape = campaign === 'maori' || campaign === 'seri';
+---
+
+<header class={`banner b-${campaign}`}>
+  {campaign === 'mexica' && (
+    <svg class="bg edge" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+      <filter id="deckle" color-interpolation-filters="sRGB" x="-2%" y="-60%" width="104%" height="220%"><feTurbulence type="fractalNoise" baseFrequency=".02 .06" numOctaves="4" seed="4" /><feDisplacementMap in="SourceGraphic" scale="20" /></filter>
+      <rect x="-30" y="26" width="1260" height="70" filter="url(#deckle)" />
+    </svg>
+  )}
+  {campaign === 'maori' && (
+    <svg class="bg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#051a2c" /><stop offset=".5" stop-color="#0a3a50" /><stop offset=".74" stop-color="#1d6673" /><stop offset=".86" stop-color="#5f9f98" /><stop offset=".95" stop-color="#e9c891" /></linearGradient>
+        <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#2c7078" /><stop offset="1" stop-color="#061f2b" /></linearGradient>
+      </defs>
+      <rect width="1200" height="420" fill="url(#dawn)" />
+      <path d="M0 396 90 372l70 12 120-40 96 34 130 10 90-6H0zM1200 398l-60-22-90 14-110-34-120 30-110 8-60 4z" fill="#0a2f3b" />
+      <rect y="396" width="1200" height="124" fill="url(#sea)" />
+      <g stroke="#f3d9a6" stroke-linecap="round" fill="none">
+        {[[600, 408, 210], [580, 420, 150], [630, 432, 120], [590, 446, 84], [612, 462, 56], [596, 480, 30]].map(([x, y, w], i) => <path d={`M${x - w} ${y}q${w / 2}-5 ${w} 0t${w} 0`} stroke-width={3 - i * 0.3} opacity={0.6 - i * 0.08} />)}
+      </g>
+    </svg>
+  )}
+  {campaign === 'seri' && (
+    <svg class="bg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#1a1636" /><stop offset=".45" stop-color="#4b2850" /><stop offset=".72" stop-color="#a04a42" /><stop offset=".94" stop-color="#f3b25f" /></linearGradient>
+        <linearGradient id="gulf" x2="0" y2="1"><stop stop-color="#b8593d" /><stop offset="1" stop-color="#3a1c33" /></linearGradient>
+      </defs>
+      <rect width="1200" height="400" fill="url(#dusk)" />
+      <path d="M270 378l70-9 54-17 50 5 62-25 48 11 42-19 60 17 46-6 64 21 58 6 76 16z" fill="#43203a" />
+      <rect y="376" width="1200" height="144" fill="url(#gulf)" />
+      <g stroke="#ffd79a" stroke-linecap="round" opacity=".5">{[[180, 396, 90], [820, 392, 150], [470, 410, 130], [690, 424, 70], [300, 430, 60]].map(([x, y, w]) => <path d={`M${x} ${y}h${w}`} stroke-width="2.5" />)}</g>
+      <path d="M0 470c150-26 330-30 520-14s420 18 680-12v76H0z" fill="#24130f" />
+    </svg>
+  )}
+
+  <div class="inner">
+    <a class="back" href="/">← El cielo de esta noche</a>
+    <div class:list={['art-box', { paired: glyph }]}>
+      {frieze && (
+        <svg class="companion left" viewBox="0 0 200 200" aria-hidden="true">{frieze[0].map(([x, y, r]) => <path transform={`translate(${x} ${y}) scale(${r / 4.2})`} d={spark} />)}</svg>
+      )}
+      {frieze && (
+        <svg class="companion right" viewBox="0 0 200 200" aria-hidden="true">{frieze[1].map(([x, y, r]) => <path transform={`translate(${x} ${y}) scale(${r / 4.2})`} d={spark} />)}</svg>
+      )}
+      {glyph && <span class="glyph" lang="zh-Hant" aria-hidden="true">{glyph}</span>}
+      <StoryArt object={object} campaign={campaign} bare={landscape} />
+      {campaign === 'babilonica' && (
+        <svg class="spade" viewBox="0 0 60 150" aria-hidden="true"><path d="M30 4 54 58H36v88H24V58H6z" /></svg>
+      )}
+    </div>
+    <div class="words"><slot /></div>
+  </div>
+</header>
+
+<style>
+  .banner { position: relative; width: 100vw; margin-left: calc(50% - 50vw); color: var(--ink); isolation: isolate; }
+  .bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+  .inner { max-width: 74rem; margin: 0 auto; padding: var(--s4) 1.25rem var(--s6); }
+  .back {
+    display: inline-block;
+    padding: var(--s2) var(--s3);
+    font: italic 500 0.95rem/1 var(--font-display);
+    color: #fff3dc;
+    text-decoration: none;
+    background: rgba(8, 6, 14, 0.62);
+    border-radius: 999px;
+  }
+  .art-box { position: relative; display: grid; place-items: center; height: 13rem; margin: var(--s4) 0; }
+  .art-box :global(.art) { width: auto; height: 100%; }
+  .words :global(h1) { margin: var(--s2) 0 0; font-size: 2.1rem; line-height: 1.1; text-wrap: balance; }
+  .words :global(.kicker) { display: flex; align-items: center; gap: var(--s2); color: inherit; font-size: 1rem; }
+
+  /* Mexica */
+  .b-mexica {
+    --bg: #c99f68; --ink: #1d140c;
+    background:
+      repeating-linear-gradient(90deg, rgba(70, 38, 10, 0.6) 0 1.5px, rgba(70, 38, 10, 0.22) 1.5px, rgba(70, 38, 10, 0) 26px, rgba(255, 244, 214, 0.2) max(5.4rem, 10vw), rgba(70, 38, 10, 0.16) max(9rem, 16.7vw)),
+      var(--tex-bark), #cda571;
+  }
+  .edge { top: auto; bottom: -1px; height: 44px; fill: #eccf9c; filter: drop-shadow(0 -3px 5px rgba(50, 26, 6, 0.55)); }
+  .b-mexica .inner { padding-bottom: 3.5rem; }
+
+  /* Greece and Rome: borders of the vase as repeating strips. */
+  .b-grecia-roma { --bg: #cf6d34; --ink: #190e0a; background: #190e0a; }
+  .b-grecia-roma .inner { max-width: none; padding: 0; }
+  .b-grecia-roma .back { position: absolute; top: calc(var(--s4) + 34px); left: max(1.25rem, calc(50vw - 37rem)); z-index: 1; }
+  .b-grecia-roma .art-box {
+    height: 19rem;
+    margin: 0;
+    padding: 58px 0 40px;
+    background:
+      var(--band-meander) repeat-x center top,
+      var(--band-wave) repeat-x center bottom,
+      linear-gradient(90deg, rgba(40, 14, 4, 0.62), transparent 26%, rgba(255, 214, 160, 0.2) 44%, transparent 62%, rgba(40, 14, 4, 0.66)),
+      #cf6d34;
+  }
+  .b-grecia-roma .words { max-width: 74rem; margin: 0 auto; padding: var(--s5) 1.25rem var(--s5); color: #fbe3c8; }
+
+  /* China: on a phone the scroll hangs (rollers above and below); on a computer it lies open. */
+  .b-china {
+    --bg: #a5211d; --ink: #fdeccb; --accent: #ecbd62;
+    background:
+      var(--tex-silk),
+      radial-gradient(120% 90% at 70% 20%, #c23329, #8f1a18);
+    border-block: 14px solid #34150f;
+    box-shadow: inset 0 9px 0 #d9a94e, inset 0 -9px 0 #d9a94e;
+  }
+  .b-china .inner { padding-block: 2rem 2.4rem; }
+  /* The character beside the picture, brushed in gold. */
+  .paired { grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .paired :global(.art) { height: auto; width: min(100%, 12rem); order: 2; }
+  .glyph { font: 400 min(9.5rem, 40vw)/1 'Songti TC', 'Songti SC', 'Noto Serif CJK TC', 'Noto Serif TC', 'PMingLiU', serif; color: #ecbd62; }
+  .companion { display: none; }
+
+  /* Babylon: the tablet lies on the page, so the page shows around it. */
+  .b-babilonica { --bg: #bd9b70; --ink: #35200f; padding: var(--s4) 0.75rem 1.4rem; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 46px), repeating-linear-gradient(90deg, rgba(8, 30, 60, 0.16) 0 2px, transparent 2px 92px), linear-gradient(#17447a, #2566a8); }
+  .b-babilonica .inner {
+    padding: var(--s5) var(--s5) var(--s6);
+    background:
+      repeating-linear-gradient(0deg, transparent 0 58px, rgba(70, 42, 18, 0.34) 58px 60px, rgba(255, 236, 200, 0.4) 60px 61px),
+      var(--tex-clay),
+      radial-gradient(90% 90% at 40% 25%, #d5b489, #a98458);
+    border-radius: 46px 34px 54px 38px / 40px 56px 36px 50px;
+    box-shadow: inset 0 0 0 1px rgba(255, 238, 205, 0.35), inset 10px 14px 26px rgba(255, 238, 205, 0.35), inset -14px -20px 40px rgba(60, 34, 12, 0.6), 0 26px 50px rgba(0, 0, 0, 0.55);
+  }
+  .b-babilonica .art-box :global(svg) { filter: drop-shadow(1px 1.5px 0 rgba(255, 240, 210, 0.65)); }
+  .spade { position: absolute; right: 4%; top: 12%; height: 62%; }
+  .spade path { fill: rgba(53, 32, 15, 0.62); }
+
+  .b-maori { --bg: #0c2f4a; --ink: #f0fbf4; --accent: #6fc7bd; }
+  .b-seri { --bg: #5a2f52; --ink: #fff0d6; }
+  .b-maori .inner { padding-bottom: 12.5rem; }
+  .b-seri .inner { padding-bottom: 16.5rem; }
+  .b-maori .art-box, .b-seri .art-box { height: 11rem; }
+  .b-maori .words, .b-seri .words { text-shadow: 0 1px 14px rgba(5, 10, 25, 0.75); }
+
+  @media (min-width: 960px) {
+    .inner { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; column-gap: 4rem; min-height: 27rem; padding: var(--s5) 0 3.5rem; }
+    .back { justify-self: start; grid-area: 1 / 1; }
+    .words { grid-column: 1; grid-row: 2; align-self: center; padding-top: var(--s4); }
+    .art-box { grid-column: 2; grid-row: 1 / span 2; align-self: center; height: 20rem; margin: 0; }
+    .words :global(h1) { font-size: 3.4rem; line-height: 1.05; }
+    .words :global(.kicker) { font-size: 1.15rem; }
+    .b-mexica .inner { padding-bottom: 5rem; }
+    /* The frieze runs around the vase: picture in the middle, title below, centred. */
+    .b-grecia-roma .inner { display: block; min-height: 0; }
+    .b-grecia-roma .art-box { height: 22rem; }
+    .b-grecia-roma .words { padding-block: 2rem 2.4rem; text-align: center; }
+    .b-grecia-roma .words :global(.kicker) { justify-content: center; }
+    /* The scroll reads from the right: picture first on that side, rollers at both ends. */
+    .b-china { border-block: 0; border-inline: 26px solid #34150f; box-shadow: inset 12px 0 0 #d9a94e, inset -12px 0 0 #d9a94e; }
+    .glyph { font-size: 15rem; }
+    .paired :global(.art) { width: 14rem; }
+    .companion { position: absolute; display: block; top: 58px; height: calc(100% - 98px); fill: #190e0a; opacity: 0.9; }
+    .companion.left { left: max(8%, calc(50% - 36rem)); }
+    .companion.right { right: max(8%, calc(50% - 36rem)); }
+    .b-babilonica .inner { width: min(74rem, calc(100vw - 6rem)); padding: 2rem 3.5rem 3rem; }
+    .spade { right: 0; }
+    /* Landscapes: the stars rise over the water, the words stay in the dark part of the sky. */
+    .b-maori .inner, .b-seri .inner { min-height: 33rem; padding-bottom: 12rem; }
+    .b-maori .art-box, .b-seri .art-box { height: 17rem; }
+  }
+</style>

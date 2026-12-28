@@ -1,0 +1,44 @@
+/* What each culture's things are made of, shared by the story cards and the story banners.
+   Textures are drawn by SVG noise, so they weigh nothing and never look stretched. */
+:root {
+  --tex-bark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .025' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .18 0 0 0 0 .07 0 0 0 .9 -.28'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .4' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .74 0 0 0 .9 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --tex-clay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .14 0 0 0 0 .06 0 0 0 1.5 -.72'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.009' numOctaves='4' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .18 0 0 0 0 .08 0 0 0 1 -.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --tex-silk: repeating-linear-gradient(0deg, rgba(255, 220, 160, 0.05) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(60, 0, 0, 0.1) 0 1px, transparent 1px 3px);
+  --band-meander: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='34'%3E%3Cpath d='M0 30h38V6H12v15h15v-6' fill='none' stroke='%23190e0a' stroke-width='4.5'/%3E%3Cpath d='M38 30h6' stroke='%23190e0a' stroke-width='4.5'/%3E%3C/svg%3E");
+  --band-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='26'%3E%3Cpath d='M0 26V20C16 20 24 3 36 6c9 3 6 14-2 12 2 6 8 8 12 8z' fill='%23190e0a'/%3E%3C/svg%3E");
+}
+
+/* The bands of a story: a = the material, light; b = its strong colour (see StoryChapter.astro).
+   bg, ink, two accents, paper; mark = big numbers and bold words; edge = how the band is cut. */
+[data-culture='mexica'] {
+  --a-bg: #eccf9c; --a-i: #28170b; --a-p: #c0391f; --a-q: #b07c3c; --a-w: #fff6df; --a-mark: #a52a17; --a-tex: linear-gradient(#efd5a6d0, #ebcd99d0), var(--tex-bark);
+  --b-bg: #9c2c1b; --b-i: #fff0d8; --b-p: #f5a13a; --b-q: #e0705a; --b-w: #fff3dc; --b-mark: #ffd07c; --b-art-i: #35100a; --b-tex: none;
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 34' width='400' height='34'%3E%3Cpath d='M0 34V16l18-5 12 7 22-9 16 8 24-3 14 9 26-12 20 6 18-8 24 11 20-6 26 7 14-10 28 4 18 8 22-9 20 6 24-10 34 6v18z'/%3E%3C/svg%3E");
+}
+[data-culture='grecia-roma'] {
+  --a-bg: #f6d9b2; --a-i: #1c100b; --a-p: #cf6d34; --a-q: #a8743f; --a-w: #fff5e4; --a-mark: #a4430f; --a-tex: none;
+  --b-bg: #a6481a; --b-i: #fff3e2; --b-p: #1c100b; --b-q: #6d2a0d; --b-w: #ffe9cc; --b-mark: #ffe0a3; --b-art-i: #1c100b; --b-tex: linear-gradient(90deg, rgba(60, 20, 4, 0.45), transparent 30%, transparent 70%, rgba(60, 20, 4, 0.45));
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 26' width='46' height='26'%3E%3Cpath d='M0 26V20C16 20 24 3 36 6c9 3 6 14-2 12 2 6 8 8 12 8z'/%3E%3C/svg%3E");
+}
+[data-culture='china'] {
+  --a-bg: #f8e9cb; --a-i: #3a1210; --a-p: #c22c22; --a-q: #d39a35; --a-w: #fffaf0; --a-mark: #b3261f; --a-tex: radial-gradient(80% 60% at 80% 0, #fff6df, transparent);
+  --b-bg: #b3261f; --b-i: #fff0d4; --b-p: #f2c05c; --b-q: #7a1512; --b-w: #fff6e2; --b-mark: #ffd98a; --b-art-i: #3a0d0a; --b-tex: var(--tex-silk);
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 34' width='120' height='34'%3E%3Cpath d='M0 34V26a20 20 0 0 1 32-12 24 24 0 0 1 44-2 18 18 0 0 1 28 8 14 14 0 0 1 16 6v8z'/%3E%3C/svg%3E");
+}
+[data-culture='babilonica'] {
+  --a-bg: #ead2a6; --a-i: #35200f; --a-p: #c0702c; --a-q: #2f6aa8; --a-w: #fff5df; --a-mark: #8a430f; --a-tex: linear-gradient(#eed8b0b0, #e6cb9bb0), var(--tex-clay);
+  --b-bg: #1f5796; --b-i: #f3f7ff; --b-p: #f0b83f; --b-q: #7cb4e6; --b-w: #fff5df; --b-mark: #ffd15e; --b-art-i: #0c2748; --b-tex: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 46px), repeating-linear-gradient(90deg, rgba(8, 30, 60, 0.12) 0 2px, transparent 2px 92px);
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 34' width='80' height='34'%3E%3Cpath d='M0 34V22h14V12h12V4h28v8h12v10h14v12z'/%3E%3C/svg%3E");
+}
+[data-culture='maori'] {
+  --a-bg: #d3efe6; --a-i: #08353f; --a-p: #13808a; --a-q: #6fc0b4; --a-w: #ffffff; --a-mark: #0b6a74; --a-tex: linear-gradient(#ffe3bd55, #d3efe600 60%);
+  --b-bg: #0f6772; --b-i: #f0fffa; --b-p: #ffb766; --b-q: #5fc4ba; --b-w: #f4fff8; --b-mark: #ffd08a; --b-art-i: #052c36; --b-tex: linear-gradient(#0c4c60, #126f79);
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 34' width='160' height='34'%3E%3Cpath d='M0 34V18C27 0 53 0 80 18s53 18 80 0v16z'/%3E%3C/svg%3E");
+}
+[data-culture='seri'] {
+  --a-bg: #fbdda6; --a-i: #45200f; --a-p: #c9542a; --a-q: #b3823f; --a-w: #fff6e2; --a-mark: #ad3f17; --a-tex: linear-gradient(#ffe9bd, #f8cf8f);
+  --b-bg: #11707c; --b-i: #f1fffb; --b-p: #ffab5c; --b-q: #7fd0c6; --b-w: #fff6e2; --b-mark: #ffd48c; --b-art-i: #062f38; --b-tex: linear-gradient(#0d6472, #147079);
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 34' width='520' height='34'%3E%3Cpath d='M0 34V24C90 24 130 4 220 4s110 22 180 22 80-10 120-2v10z'/%3E%3C/svg%3E");
+}

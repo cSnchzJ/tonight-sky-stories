@@ -39,6 +39,39 @@ const PHASES = [
   { title: 'Cuarto menguante', hour: 28, focus: true, detail: 'La otra media Luna. Sale cerca de la medianoche y se ve de madrugada.' },
 ];
 
+export interface MoonNight {
+  when: Date; // when to look: the Moon at its highest between 7 pm and 5 am
+  evening: Date; // 9 pm, to name the night
+  lit: number; // fraction of the disc that is lit, 0 to 1
+  waxing: boolean; // lit side on the right (as seen from Mexico) while it grows
+  up: boolean; // clears the buildings at some moment of the night
+}
+
+/** The Moon of the next seven nights. */
+export async function moonNights(now: Date): Promise<MoonNight[]> {
+  const A = await import('astronomy-engine');
+  const at = getPlace();
+  const obs = new A.Observer(at.lat, at.lon, at.elev ?? 0);
+  const start = eveningMoment(now, 12);
+  return Array.from({ length: 7 }, (_, night) => {
+    const day = new Date(start.getTime() + night * DAY);
+    let best = { when: eveningMoment(day, 21), alt: -90 };
+    for (let h = 19; h <= 29; h++) {
+      const when = eveningMoment(day, h);
+      const e = A.Equator(A.Body.Moon, when, obs, true, true);
+      const { altitude: alt } = A.Horizon(when, obs, e.ra, e.dec);
+      if (alt > best.alt) best = { when, alt };
+    }
+    return {
+      when: best.when,
+      evening: eveningMoment(day, 21),
+      lit: A.Illumination(A.Body.Moon, best.when).phase_fraction,
+      waxing: A.MoonPhase(best.when) < 180,
+      up: best.alt >= MIN_ALT,
+    };
+  });
+}
+
 export async function skyWeek(now: Date, landmarks: Landmark[]): Promise<{ week: SkyEvent[]; coming: SkyEvent[] }> {
   const A = await import('astronomy-engine');
   const at = getPlace();

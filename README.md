@@ -6,14 +6,14 @@ Tonight Sky Stories is a web app for families and students in Mexico (piloted in
 
 Built with **AWS Amplify (Gen 3)** for the *Amplify Your Ideas* competition, using the Agent Toolkit for AWS and its `aws-amplify` skill.
 
-- **Live site:** _TODO: add the production URL printed by `aws amplifygen3 deploy -e production`_
+- **Live site:** <https://tonight-sky-stories.amplify.app>
 - **License:** MIT (see [LICENSE](LICENSE)); third-party data and fonts keep their own licenses (see [Credits and licenses](#credits-and-licenses))
 
 ## What it does
 
 - **Tonight's real sky.** An illustrated map of the sky over your place, computed in the browser: stars with their real colour and brightness, constellation lines with Spanish names, the Milky Way, the Moon with its phase and the planets where they really are. An hour slider runs from 7 pm to 5 am.
 - **Pick from the sky.** Tap what you want to know about, or use the "Esta noche puedes ver" chips (which also serve keyboards and screen readers). Only objects that are up tonight are offered.
-- **Verified stories in two reading levels** (ages 8-12 and 13-18). Each story has a "¿De dónde sale esto?" panel listing every claim, its source and where in the source to check it.
+- **Verified stories in two reading levels** (ages 8-12, and 13 and up), told in illustrated chapters. What we know today is always on the same blue background, so readers can tell the myth from the science. Each story has a "¿De dónde sale esto?" panel listing every claim, its source and where in the source to check it.
 - **Where to look.** Each story says where the object is tonight from your place, and on a computer shows a QR code to take the story outside on a phone.
 - **"Esta semana en el cielo".** Moon phases, conjunctions, oppositions, solstices and equinoxes for the next seven nights, computed from the ephemeris.
 - **Anywhere in Mexico.** Choose any of the 32 state capitals, or your own location (rounded and kept on the phone). Each place keeps its own time zone.
@@ -114,10 +114,12 @@ scripts/
 src/
   content/stories/       One Markdown file per story: <object>/<culture>-<level>.md
   content.config.ts      Story and object schemas, enforced at build time
+  data/chapters.ts       How each story is cut into chapters, and the drawing of each one
   data/objects.json      Sky objects (fixed stars and constellations, Moon and planets)
   data/sky.json          Reduced star catalog (see sky.LICENSE)
   lib/                   Sky math, almanac, places, events, visitor state, campaigns
-  components/, layouts/  Astro components
+  components/, layouts/  Astro components (SceneArt.astro holds the drawings)
+  styles/materials.css   Colours and textures of each culture
   pages/                 Home, campaigns and one page per story
 ```
 
@@ -146,7 +148,9 @@ verified: 2026-12-15     # day the claim-by-claim check passed
 The story text, in Spanish, adapted to the reading level.
 ```
 
-Run the build afterwards: if anything is missing, it fails and says what.
+Then add its chapters to `src/data/chapters.ts`: which paragraphs go together, the drawing beside them (one of those in `src/components/SceneArt.astro`) and the colour of the band. Leave the last paragraph out: it closes the page, over the night sky.
+
+Run the build afterwards: if anything is missing, or the chapters don't match the text, it fails and says what.
 
 ## Database
 

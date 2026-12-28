@@ -30,6 +30,14 @@ export function channel(): string | null {
   }
 }
 
+// The QR on a computer moves the visit to a phone. It keeps the channel that brought them
+// (linkedin -> linkedin-qr), so a "found" on the phone still counts for LinkedIn.
+export function qrChannel(): string {
+  const src = channel();
+  if (!src || src === 'qr') return 'qr';
+  return src.endsWith('-qr') ? src : `${src.slice(0, 37)}-qr`; // 40 characters at most, as in the table
+}
+
 let client: Promise<any> | null = null;
 
 function backend() {

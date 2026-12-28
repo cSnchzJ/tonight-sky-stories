@@ -1,0 +1,90 @@
+---
+// A story as a thing made by its culture: amate, a vase, silk, clay (materials.css). Used on the
+// cover and at the end of each story.
+import StoryArt from './StoryArt.astro';
+interface Props {
+  object: string;
+  campaign: string;
+  kicker: string;
+  title: string;
+  href: string;
+  via: 'library' | 'others';
+  /** Cover only: the version for each age, so the card can follow the visitor's. */
+  easy?: { id: string; title: string };
+  deep?: { id: string; title: string };
+}
+const { object, campaign, kicker, title, href, via, easy, deep } = Astro.props;
+---
+
+<a class={`card m-${campaign}`} href={href} data-via={via} data-easy={easy && JSON.stringify(easy)} data-deep={deep && JSON.stringify(deep)}>
+  <span class="card-art"><StoryArt object={object} campaign={campaign} /></span>
+  <span class="card-text">
+    <span class="card-kicker">{kicker}</span>
+    <span class="card-title">{title}</span>
+    <span class="card-tonight" hidden>✦ Se ve esta noche</span>
+  </span>
+</a>
+
+<style>
+  .card {
+    --art: 7.5rem;
+    display: grid;
+    grid-template-columns: var(--art) 1fr;
+    min-height: 8.5rem;
+    overflow: hidden;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--bg);
+    border-radius: 8px;
+    box-shadow: 0 12px 28px rgba(10, 6, 30, 0.4);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(10, 6, 30, 0.5); }
+  .card-art { display: grid; place-items: center; padding: var(--s3) 0 var(--s3) var(--s3); min-width: 0; }
+  .card-text { display: flex; flex-direction: column; justify-content: center; gap: 0.15rem; padding: var(--s4); }
+  .card-kicker { font: italic 500 0.95rem/1.3 var(--font-display); }
+  .card-title { font: 600 1.15rem/1.2 var(--font-display); }
+  .card-tonight { margin-top: var(--s2); font-size: 0.85rem; font-weight: 600; }
+  .card-tonight[hidden] { display: none; }
+  /* The materials. */
+  .m-mexica {
+    --bg: #c99f68; --ink: #1d140c;
+    background:
+      repeating-linear-gradient(90deg, rgba(70, 38, 10, 0.55) 0 1px, rgba(70, 38, 10, 0.2) 1px, transparent 14px, rgba(255, 244, 214, 0.18) 15%, rgba(70, 38, 10, 0.14) 25%),
+      var(--tex-bark), #cda571;
+    border-radius: 2px;
+  }
+  .m-grecia-roma { --bg: #cf6d34; --ink: #190e0a; border-radius: 4px; }
+  .m-grecia-roma .card-art {
+    padding-block: 26px 18px;
+    background:
+      var(--band-meander) repeat-x center top / auto 20px, var(--band-wave) repeat-x center bottom / auto 16px,
+      linear-gradient(90deg, rgba(40, 14, 4, 0.45), transparent 30%, rgba(255, 214, 160, 0.2) 46%, transparent 62%, rgba(40, 14, 4, 0.5)), #cf6d34;
+  }
+  .m-grecia-roma .card-text { color: #fbe6cf; background: #190e0a; }
+  .m-china {
+    --bg: #a5211d; --ink: #fdeccb; --accent: #ecbd62;
+    background: var(--tex-silk), radial-gradient(120% 90% at 60% 20%, #c23329, #8f1a18);
+    border-block: 10px solid #34150f;
+    border-radius: 3px;
+    box-shadow: inset 0 5px 0 #d9a94e, inset 0 -5px 0 #d9a94e, 0 12px 28px rgba(10, 6, 30, 0.4);
+  }
+  .m-babilonica {
+    --bg: #bd9b70; --ink: #2f1c0f;
+    background: var(--tex-clay), radial-gradient(90% 90% at 40% 25%, #d5b489, #a98458);
+    border-radius: 30px 22px 34px 24px / 26px 34px 24px 32px;
+    box-shadow: inset 6px 8px 16px rgba(255, 238, 205, 0.4), inset -10px -14px 26px rgba(60, 34, 12, 0.55), 0 12px 28px rgba(10, 6, 30, 0.45);
+  }
+  .m-babilonica .card-art :global(svg) { filter: drop-shadow(1px 1.5px 0 rgba(255, 240, 210, 0.65)); }
+  .m-maori { --bg: #0f4f5c; --ink: #f0fbf4; --accent: #6fc7bd; background: linear-gradient(#0c2f4a, #14707a); }
+  .m-seri { --bg: #e0a85a; --ink: #33180d; background: linear-gradient(#f0c27a, #dc8f4c); }
+  @media (min-width: 960px) {
+    .card { grid-template: 12.5rem 1fr / 1fr; min-height: 21rem; }
+    .card-art { padding: var(--s4) 0 0; }
+    .card-art :global(svg) { width: auto; height: 11rem; }
+    .m-grecia-roma .card-art { padding-block: 30px 24px; background-size: auto 26px, auto 20px, auto, auto; }
+    .m-grecia-roma .card-art :global(svg) { height: 9rem; }
+    .card-text { justify-content: flex-start; padding: var(--s4) var(--s5) var(--s5); }
+    .card-title { font-size: 1.4rem; }
+  }
+</style>

@@ -3,9 +3,13 @@ import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import SkyView from '../components/SkyView.astro';
 import InterestIcon from '../components/InterestIcon.astro';
+import StoryCard from '../components/StoryCard.astro';
+import Dawn from '../components/Dawn.astro';
+import { CAMPAIGNS } from '../lib/campaigns';
 import { skyObject } from '../lib/sky';
 import type { Focus } from '../lib/skyview';
 import { PLACES } from '../lib/places';
+import { levelLabel } from '../lib/form';
 
 const stories = (await getCollection('stories')).sort((a, b) => a.id.localeCompare(b.id));
 const objects = await getCollection('objects');
@@ -32,12 +36,19 @@ const landmarks = objects
   .map((o) => o.data.kind === 'fixed' && { name: midSentence(o.data.name), ra: o.data.ra, dec: o.data.dec })
   .filter(Boolean);
 
-// "Todas las historias", grouped by what you look at.
-const byObject = tappable.map((o) => ({
-  name: o.data.name,
-  interest: o.data.interest,
-  stories: stories.filter((s) => s.data.object.id === o.id),
-}));
+// "Las historias": one card per object and culture. The card opens the version for the visitor's
+// age; without JavaScript, the fuller one.
+const cards = tappable.flatMap((o) =>
+  CAMPAIGNS.flatMap((c) => {
+    const mine = stories.filter((s) => s.data.object.id === o.id && c.cultures.includes(s.data.culture));
+    const at = (level: string) => mine.find((s) => s.data.level === level);
+    const deep = at('13-18') ?? mine[0];
+    if (!deep) return [];
+    const easy = at('8-12') ?? deep;
+    const pick = (s: typeof deep) => ({ id: s.id, title: s.data.title });
+    return [{ object: o.id, objectName: o.data.name, campaign: c.id, culture: cap(deep.data.culture), deep: pick(deep), easy: pick(easy) }];
+  }),
+);
 ---
 
 <Base title="¿Qué hay en el cielo esta noche?" wide>
@@ -85,8 +96,12 @@ const byObject = tappable.map((o) => ({
 
   <!-- Computed in the browser from the ephemeris: phases, the Moon near planets and bright stars,
        oppositions, solstices. Each one takes the sky to that night. -->
+  <!-- Below the dome the night goes on: as you scroll, the page goes from midnight to dawn. -->
+  <div class="below">
   <section class="week" aria-labelledby="week-title" hidden>
     <h2 id="week-title">Esta semana en el cielo</h2>
+    <p class="lead">Toca una noche y el cielo de arriba te lleva a ella.</p>
+    <ol id="nights" class="nights"></ol>
     <ol id="week-list" class="events"></ol>
     <h3 id="coming-title" class="kicker" hidden>Lo que viene</h3>
     <ol id="coming-list" class="events coming"></ol>
@@ -96,28 +111,22 @@ const byObject = tappable.map((o) => ({
   </template>
   <script type="application/json" id="landmarks" set:html={JSON.stringify(landmarks)} />
 
-  <p class="privacy">No pedimos tu nombre ni ningún dato personal.</p>
-
   <noscript><p>Para ver el cielo de esta noche, activa JavaScript. Abajo puedes leer todas las historias.</p></noscript>
 
-  <section class="library">
-    <h2>Todas las historias</h2>
-    <div class="shelves">
-    {byObject.map((o) => (
-      <div class="shelf">
-        <h3><InterestIcon name={o.interest} />{o.name}</h3>
-        <ul>
-          {o.stories.map((s) => (
-            <li>
-              <a href={`/historias/${s.id}/`} data-via="library">{s.data.title}</a>
-              <span class="meta"> · {cap(s.data.culture)} · {s.data.level} años</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    ))}
-    </div>
+  <section class="library" aria-labelledby="library-title">
+    <h2 id="library-title">Las historias</h2>
+    <p class="lead">Seis culturas miraron el mismo cielo. Cada una lo contó a su manera.</p>
+    <ul class="cards">
+      {cards.map((c) => (
+        <li data-object={c.object}>
+          <StoryCard object={c.object} campaign={c.campaign} kicker={`${c.culture} · ${c.objectName}`} title={c.deep.title} href={`/historias/${c.deep.id}/`} via="library" easy={c.easy} deep={c.deep} />
+        </li>
+      ))}
+    </ul>
   </section>
+
+  <Dawn />
+  </div>
 
   <!-- Asked once, the first time you tap something, and kept on this phone only. -->
   <dialog id="age" class="age" aria-labelledby="age-title">
@@ -129,7 +138,7 @@ const byObject = tappable.map((o) => ({
         <span>Historias para explorar</span>
       </button>
       <button value="13-18" class="age-card">
-        <span class="age-big">13 a 18 años</span>
+        <span class="age-big">13 años o más</span>
         <span>Con más detalle y con sus fuentes</span>
       </button>
     </form>
@@ -164,9 +173,10 @@ const byObject = tappable.map((o) => ({
   import { track } from '../lib/events';
   import { getLevel, readStories, setLevel, setVia, type Level } from '../lib/visitor';
   import { hasReveal, playReveal, type RevealSky } from '../lib/reveal';
-  import { skyWeek, type SkyEvent } from '../lib/almanac';
+  import { moonNights, skyWeek, type MoonNight, type SkyEvent } from '../lib/almanac';
   import { choosePlace, getPlace, nightLabel } from '../lib/sky';
   import { PLACES } from '../lib/places';
+  import { levelLabel } from '../lib/form';
 
   type Obj = { id: string; name: string; interest: string; sky: SkyObject; focus: Focus };
   type Story = { id: string; object: string; level: Level; culture: string; title: string };
@@ -193,6 +203,12 @@ const byObject = tappable.map((o) => ({
       box.append(chip); // highest first
     }
     $('chips-loading').hidden = true;
+    // Its stories too: marked, and in the same order.
+    const shelf = document.querySelector('.cards')!;
+    const rank = (li: HTMLElement) => up.findIndex((o) => o.id === li.dataset.object) >>> 0; // not up: last
+    const items = [...shelf.querySelectorAll<HTMLElement>('li')].sort((a, b) => rank(a) - rank(b));
+    for (const li of items) li.querySelector<HTMLElement>('.card-tonight')!.hidden = rank(li) >= up.length;
+    shelf.append(...items);
     $('chips-empty').hidden = up.length > 0;
   });
 
@@ -201,7 +217,13 @@ const byObject = tappable.map((o) => ({
   const dialog = $<HTMLDialogElement>('age');
   const showLevel = () => {
     const l = getLevel();
-    pill.textContent = l ? `${l.replace('-', ' a ')} años ▾` : 'Elige tu edad ▾';
+    // Each card, in the version for that age.
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('.card')) {
+      const story = JSON.parse(l === '8-12' ? a.dataset.easy! : a.dataset.deep!);
+      a.href = `/historias/${story.id}/`;
+      a.querySelector('.card-title')!.textContent = story.title;
+    }
+    pill.textContent = l ? l === '13-18' ? '13+ años ▾' : `${levelLabel(l)} ▾` : 'Elige tu edad ▾';
   };
   showLevel();
   function askLevel(): Promise<Level | null> {
@@ -374,7 +396,48 @@ const byObject = tappable.map((o) => ({
     );
   });
 
+  // A card opens the version for your age: the first time, ask.
+  document.querySelector('.cards')!.addEventListener('click', async (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.card');
+    const ev = e as MouseEvent;
+    if (!a || getLevel() || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    e.preventDefault();
+    if (!(await askLevel())) return;
+    setVia('library');
+    location.href = a.href; // showLevel() has just pointed it at the right version
+  });
+
   // ---- this week in the sky
+  // The Moon as it will look: the lit half, plus or minus the ellipse of the terminator.
+  function moonIcon({ lit, waxing }: MoonNight): string {
+    const x = (2 * lit - 1) * 30;
+    return `<svg viewBox="-33 -33 66 66" aria-hidden="true"><circle r="30" fill="#18204c" /><g${waxing ? ' transform="scale(-1 1)"' : ''}>
+      <path d="M0-30A30 30 0 0 0 0 30A${Math.abs(x).toFixed(1)} 30 0 0 ${x > 0 ? 0 : 1} 0-30Z" fill="#f3ecd6" /></g></svg>`;
+  }
+  function nightItem(n: MoonNight, i: number, events: SkyEvent[]) {
+    const label = nightLabel(n.evening);
+    const mine = events.filter((e) => nightLabel(e.when) === label);
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = mine.length ? 'night has-event' : 'night';
+    const percent = `${Math.round(n.lit * 100)} % iluminada`;
+    b.innerHTML = moonIcon(n);
+    const day = document.createElement('span');
+    day.className = 'night-day';
+    const [weekday, date] = label.split(' ');
+    day.textContent = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : `${weekday.slice(0, 3)} ${date}`;
+    const what = document.createElement('span');
+    what.className = 'night-what';
+    what.textContent = mine[0]?.title ?? percent;
+    b.append(day, what);
+    b.setAttribute('aria-label', `${label}: Luna ${percent}${mine.length ? `. ${mine.map((e) => e.title).join('. ')}` : ''}`);
+    b.addEventListener('click', () =>
+      showEvent(mine[0] ?? { when: n.when, title: '', detail: '', icon: 'moon', focus: n.up ? { kind: 'body', body: 'Moon', label: 'La Luna' } : undefined }),
+    );
+    li.append(b);
+    return li;
+  }
   const icons = $<HTMLTemplateElement>('icons').content;
   function eventItem(ev: SkyEvent) {
     const li = document.createElement('li');
@@ -406,11 +469,13 @@ const byObject = tappable.map((o) => ({
     if (ev.focus) fig.sky?.focus(ev.focus);
     else fig.sky?.clearFocus();
   }
-  skyWeek(new Date(), JSON.parse($('landmarks').textContent!)).then(({ week, coming }) => {
+  const now = new Date();
+  Promise.all([skyWeek(now, JSON.parse($('landmarks').textContent!)), moonNights(now)]).then(([{ week, coming }, nights]) => {
+    $('nights').replaceChildren(...nights.map((n, i) => nightItem(n, i, week)));
     $('week-list').replaceChildren(...week.slice(0, 6).map(eventItem));
     $('coming-list').replaceChildren(...coming.map(eventItem));
     $('coming-title').hidden = coming.length === 0;
-    document.querySelector<HTMLElement>('.week')!.hidden = week.length + coming.length === 0;
+    document.querySelector<HTMLElement>('.week')!.hidden = false;
   });
 
   // Links remember how the visitor reached the story (counted once there, as `via`).
@@ -492,8 +557,7 @@ const byObject = tappable.map((o) => ({
   }
   .chip:hover { border-color: var(--gold); color: var(--gold); }
   .chip[hidden] { display: none; }
-  .muted, .privacy { color: var(--muted); font-size: 0.95rem; }
-  .privacy { margin-top: var(--s5); }
+  .muted { color: var(--muted); font-size: 0.95rem; }
   @media (min-width: 960px) {
     .stage { position: relative; width: 100vw; margin-left: calc(50% - 50vw); }
     .stage h1 { font-size: 3.4rem; max-width: 14em; }
@@ -511,12 +575,42 @@ const byObject = tappable.map((o) => ({
     }
     .tonight { position: absolute; left: 3rem; bottom: 3rem; margin: 0; max-width: calc(100% - 32rem); }
     .chip { background: rgba(14, 22, 56, 0.85); backdrop-filter: blur(6px); }
-    .privacy { margin-top: var(--s6); }
-    .shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 0 var(--s6); }
   }
-  .week { margin-top: var(--s6); }
+  /* From the dark ground under the horizon to sunrise. The warm end keeps a fixed length, so on a
+     long phone page the text above it still sits on the night. */
+  .below {
+    width: 100vw;
+    margin: var(--s6) 0 -4rem calc(50% - 50vw);
+    padding: var(--s6) max(1.25rem, calc(50vw - 37rem)) 0;
+    background: linear-gradient(
+      #03050f 0, #0b1230 16rem, #232357 calc(100% - 95rem), #4a3570 calc(100% - 60rem),
+      #8a4a78 calc(100% - 38rem), #cf7268 calc(100% - 22rem), #f0a268 calc(100% - 13rem), #f8c98a calc(100% - 7rem)
+    );
+  }
+  .below h2 { font-size: 1.8rem; line-height: 1.15; margin: 0 0 var(--s1); }
+  .lead { margin: 0 0 var(--s5); color: #cdd0e8; }
   .week[hidden] { display: none; }
-  .week h2 { font-size: 1.5rem; margin: 0 0 var(--s3); }
+  .nights { list-style: none; margin: 0 0 var(--s5); padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s1); }
+  .nights :global(.night) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s2);
+    width: 100%;
+    height: 100%;
+    padding: var(--s3) 0;
+    font: inherit;
+    color: var(--text);
+    background: none;
+    border: 0;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  .nights :global(.night:hover) { background: rgba(255, 255, 255, 0.1); }
+  .nights :global(.has-event) { background: rgba(242, 198, 109, 0.16); }
+  .nights :global(svg) { width: min(38px, 90%); height: auto; }
+  .nights :global(.night-day) { font: italic 500 0.8rem/1.2 var(--font-display); color: var(--gold); text-transform: capitalize; }
+  .nights :global(.night-what) { display: none; }
   .week .kicker { margin: var(--s5) 0 var(--s2); font-size: 1.05rem; }
   .events { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
   .week :global(.event) {
@@ -528,8 +622,8 @@ const byObject = tappable.map((o) => ({
     font: inherit;
     text-align: left;
     color: var(--text);
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid transparent;
     border-radius: var(--radius);
     cursor: pointer;
   }
@@ -538,18 +632,26 @@ const byObject = tappable.map((o) => ({
   .week :global(.event-when) { font: italic 500 0.9rem/1.3 var(--font-display); color: var(--gold); }
   .week :global(.event-when)::first-letter { text-transform: uppercase; } /* "Lunes 21", not "10 De Febrero" */
   .week :global(.event-title) { font: 600 1.15rem/1.3 var(--font-display); }
-  .week :global(.event-detail) { font-size: 0.95rem; color: var(--muted); }
-  .week .coming :global(.event) { background: none; }
+  .week :global(.event-detail) { font-size: 0.95rem; color: #cdd0e8; }
   @media (min-width: 960px) {
-    .events { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+    .events { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: var(--s3); }
   }
-  .library { margin-top: var(--s7); }
-  .library h2 { font-size: 1.5rem; margin: 0 0 var(--s4); }
-  .shelf { border-top: 1px solid var(--line); padding: var(--s4) 0 var(--s2); }
-  .shelf h3 { display: flex; align-items: center; gap: var(--s2); color: var(--gold); font-size: 1.2rem; margin: 0 0 var(--s2); }
-  .shelf ul { list-style: none; margin: 0; padding: 0; }
-  .shelf li { margin-bottom: var(--s2); }
-  .meta { color: var(--muted); font-size: 0.9rem; }
+  .library { margin-top: 4rem; }
+  .library .lead { color: #dcd6ec; }
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+  .cards li { display: grid; }
+  @media (min-width: 960px) {
+    .below { margin-bottom: -5rem; padding-top: 4rem; margin-top: 0; }
+    .below h2 { font-size: 2.4rem; }
+    .nights { gap: var(--s3); }
+    .nights :global(.night) { padding: var(--s4) var(--s2); background: rgba(255, 255, 255, 0.06); }
+    .nights :global(.has-event) { background: rgba(242, 198, 109, 0.17); }
+    .nights :global(svg) { width: 64px; }
+    .nights :global(.night-day) { font-size: 1.05rem; }
+    .nights :global(.night-what) { display: block; font-size: 0.85rem; line-height: 1.35; color: #cdd0e8; }
+    .library { margin-top: 5rem; }
+    .cards { grid-template-columns: repeat(3, 1fr); gap: 1.6rem; }
+  }
   .age {
     width: min(26rem, calc(100vw - 2rem));
     padding: var(--s5) var(--s4);

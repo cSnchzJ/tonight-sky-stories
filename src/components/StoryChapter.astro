@@ -1,0 +1,69 @@
+---
+// One chapter of a story: a full-width band in the culture's colours, its drawing on one side and
+// the text on the other. Bands alternate sides, and each one's top edge is cut like its material.
+import SceneArt from './SceneArt.astro';
+import type { Chapter } from '../data/chapters';
+interface Props {
+  chapter: Chapter;
+  html: string;
+  index: number;
+}
+const { chapter: c, html, index } = Astro.props;
+---
+
+<section class:list={['chapter', `tone-${c.tone}`, { flip: index % 2 }]}>
+  <div class="cols">
+    <div class="pic"><SceneArt name={c.art} /></div>
+    <div class="text">
+      {c.tone === 'c' && <p class="tag">✦ Lo que sabemos hoy</p>}
+      {c.big && <p class="big"><strong>{c.big[0]}</strong> <span>{c.big[1]}</span></p>}
+      <div class="prose" set:html={html} />
+    </div>
+  </div>
+</section>
+
+<style>
+  .chapter { position: relative; width: 100vw; margin-left: calc(50% - 50vw); padding: 2.6rem 1.25rem 3.6rem; color: var(--i); background: var(--tex, none), var(--bg); }
+  .chapter::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 22px; background: var(--bg); -webkit-mask: var(--edge) repeat-x bottom / auto 100%; mask: var(--edge) repeat-x bottom / auto 100%; }
+  .chapter:first-child::before { display: none; }
+  .tone-a { --bg: var(--a-bg); --i: var(--a-i); --p: var(--a-p); --q: var(--a-q); --w: var(--a-w); --tex: var(--a-tex); --mark: var(--a-mark); --st: var(--a-p); }
+  .tone-b { --bg: var(--b-bg); --i: var(--b-i); --p: var(--b-p); --q: var(--b-q); --w: var(--b-w); --tex: var(--b-tex); --mark: var(--b-mark); --art-i: var(--b-art-i); }
+  .tone-c, .tone-n {
+    --bg: #1d2f78; --i: #f2f3ff; --p: #ffb45c; --q: #7f93ee; --w: #fff8e2; --mark: #ffd27a; --art-i: #0c1440;
+    --tex: radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 84% 14%, #fff, transparent), radial-gradient(2px 2px at 67% 78%, #cfd8ff, transparent), radial-gradient(1.5px 1.5px at 32% 86%, #fff, transparent), radial-gradient(2px 2px at 94% 62%, #ffe6b0, transparent), linear-gradient(160deg, #14205c, #2f45a3);
+  }
+  .cols { display: grid; gap: 1.4rem; max-width: 68rem; margin: 0 auto; }
+  .pic { width: min(100%, 21rem); margin: 0 auto; --i: var(--art-i, inherit); }
+  .pic { color: var(--art-i, var(--i)); }
+  .tone-b .pic, .tone-c .pic, .tone-n .pic { --i: var(--art-i); }
+  .tag { margin: 0 0 0.6rem; font: italic 600 1.1rem/1.2 var(--font-display); color: var(--mark); }
+  .big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem; margin: 0 0 0.9rem; color: var(--mark); }
+  .big strong { font: 700 clamp(3.6rem, 13vw, 6rem)/0.95 var(--font-display), 'Songti TC', 'Noto Serif CJK TC', serif; }
+  .big span { font: italic 500 1.25rem/1.2 var(--font-display); color: var(--i); max-width: 13em; }
+  .prose { font-size: 1.18rem; line-height: 1.7; }
+  .prose :global(p) { margin: 0 0 1rem; }
+  .prose :global(p:last-child) { margin-bottom: 0; }
+  /* An illustrated book: only its first letter is an initial. (Not in Fraunces for Maori names'
+     long vowels, which it misplaces; the body face draws them well.) */
+  .chapter:first-child .prose :global(p:first-child)::first-letter { float: left; margin: 0.06em 0.1em 0 0; font: 700 3.5em/0.82 var(--font-display); color: var(--mark); }
+  .prose :global(strong) { color: var(--mark); }
+  /* The nine stars of Matariki, each with what it looks after. */
+  .prose :global(ul) { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+  .prose :global(li) { padding: 0.7rem 1rem; border-radius: 14px; background: color-mix(in srgb, var(--w) 16%, transparent); }
+  @media (min-width: 900px) {
+    .chapter { padding: 4.4rem 3rem 5.4rem; }
+    .chapter::before { height: 34px; }
+    .cols { grid-template-columns: 1fr 1.25fr; gap: 4.5rem; align-items: center; }
+    .flip .pic { order: 2; }
+    .flip .cols { grid-template-columns: 1.25fr 1fr; }
+    .pic { width: 100%; max-width: 28rem; }
+    .prose { font-size: 1.24rem; }
+  }
+  /* Drawings rise a little as they come into view, where the browser can do it by itself. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .pic { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+      @keyframes rise { from { opacity: 0; transform: translateY(40px) scale(0.94); } }
+    }
+  }
+</style>

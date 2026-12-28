@@ -21,7 +21,7 @@ const { mode, focus, targets } = Astro.props;
   {mode === 'hero' && (
     <div class="time">
       <button type="button" class="now" hidden>Ahora</button>
-      <input type="range" class="hour" min="0" max="600" step="10" aria-label="Hora de la noche" />
+      <input type="range" class="hour" min="0" max="600" step="1" aria-label="Hora de la noche" />
       <output class="hour-label"></output>
     </div>
   )}
@@ -82,6 +82,14 @@ const { mode, focus, targets } = Astro.props;
         });
       }
       pending = 1;
+    });
+    // One minute per step keeps the drag smooth; the arrow keys still jump ten.
+    range.addEventListener('keydown', (e) => {
+      const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      range.value = String(Number(range.value) + dir * 10);
+      range.dispatchEvent(new Event('input'));
     });
     // Any other change of time (a chip, an event of the week) also leaves "now".
     el.addEventListener('sky:timeset', () => (live = false));
@@ -150,7 +158,7 @@ const { mode, focus, targets } = Astro.props;
     text-overflow: ellipsis;
     text-align: right;
     white-space: nowrap;
-    font: italic 500 0.95rem/1 var(--font-display);
+    font: italic 500 0.95rem/1.4 var(--font-display); /* the ellipsis box clips: leave room for the g */
     color: var(--gold);
   }
   .now {

@@ -260,12 +260,31 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
 
   // ---------------------------------------------------------------- drawing
 
-  // The slow, still part (sky, Milky Way, lines, names) is cached and only redrawn when the view
-  // moves; stars twinkle on top of it every frame.
+  // Two still layers are cached; between them, the stars twinkle every frame.
+  // back: sky, Milky Way, lines, names. Redrawn when the view or the time changes.
+  // front: horizon and city. Redrawn only when the view or the city's lights change, so moving
+  // the clock never touches it.
   const back = document.createElement('canvas');
   const bctx = back.getContext('2d')!;
+  const front = document.createElement('canvas');
+  const fctx = front.getContext('2d')!;
   let dirty = true;
-  let moving = false;
+  let frontKey = '';
+  // While the sky moves (clock, drag, turn), back is drawn at one pixel per CSS pixel: on a sharp
+  // screen that is a quarter of the work. It goes back to full sharpness when it stops.
+  let quick = false;
+  let settle = 0;
+  let lastSet = -Infinity;
+  function onTheMove() {
+    quick = true;
+    clearTimeout(settle);
+    settle = window.setTimeout(() => { quick = false; dirty = true; kick(); }, 160);
+  }
+  // The Milky Way is drawn small and stretched: the stretching softens it. A blur filter on the
+  // whole screen took a third of a second per frame, and older iPhones ignore it.
+  const SOFT = 8; // CSS pixels per pixel of the small canvas
+  const milk = document.createElement('canvas');
+  const mctx = milk.getContext('2d')!;
 
   function polyline(c: CanvasRenderingContext2D, P: ReturnType<typeof projector>, pts: { alt: number; az: number }[], minAlt = -3) {
     let open = false;
@@ -277,11 +296,17 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     }
   }
 
+  /** Resize only if needed: setting a canvas's size, even to the same one, throws it away. */
+  function fit(c: HTMLCanvasElement, w: number, h: number) {
+    if (c.width !== w) c.width = w;
+    if (c.height !== h) c.height = h;
+  }
+
   function drawBack(v: View) {
-    back.width = canvas.width;
-    back.height = canvas.height;
+    const q = quick ? Math.min(1, dpr) : dpr;
+    fit(back, Math.round(W * q), Math.round(H * q));
     const c = bctx;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.setTransform(q, 0, 0, q, 0, 0);
     const P = projector(v);
 
     // Sky: deep blue overhead to the city's warm glow at the horizon.
@@ -289,30 +314,37 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     const g = c.createLinearGradient(0, 0, 0, Math.max(hy, 1));
     // Twilight: until the Sun is 18° below the horizon the sky keeps some of its light.
     const tw = dusk();
-    g.addColorStop(0, mix('#03050f', '#1c3366', tw));
-    g.addColorStop(0.55, mix('#0a1230', '#35508c', tw));
-    g.addColorStop(0.85, mix('#1b2050', '#7a6a9a', tw));
+    // Under a story the night is bluer: it sits among coloured bands, and black would look like a hole.
+    const story = opts.mode === 'object';
+    g.addColorStop(0, mix(story ? '#0b1440' : '#03050f', '#1c3366', tw));
+    g.addColorStop(0.55, mix(story ? '#14205c' : '#0a1230', '#35508c', tw));
+    g.addColorStop(0.85, mix(story ? '#2b3080' : '#1b2050', '#7a6a9a', tw));
     g.addColorStop(1, mix('#3a2a4a', '#e0855a', tw));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
 
-    // Milky Way: five nested bands, softened. Skipped while dragging (blur is slow on phones).
-    if (!moving) c.filter = 'blur(6px)';
+    // Milky Way: five nested bands, softened.
+    fit(milk, Math.ceil(W / SOFT), Math.ceil(H / SOFT));
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.clearRect(0, 0, milk.width, milk.height);
+    mctx.setTransform(1 / SOFT, 0, 0, 1 / SOFT, 0, 0);
     for (const m of milky) {
-      c.beginPath();
+      mctx.beginPath();
       let ok = true;
       for (let i = 0; i < m.pts.length && ok; i++) {
         const xy = P(m.pts[i].alt, m.pts[i].az, -0.6);
         if (!xy) ok = false;
-        else if (i) c.lineTo(xy[0], xy[1]);
-        else c.moveTo(xy[0], xy[1]);
+        else if (i) mctx.lineTo(xy[0], xy[1]);
+        else mctx.moveTo(xy[0], xy[1]);
       }
       if (!ok) continue;
-      c.closePath();
-      c.fillStyle = `rgba(190,200,255,${0.035 + m.level * 0.012})`;
-      c.fill();
+      mctx.closePath();
+      mctx.fillStyle = `rgba(190,200,255,${0.035 + m.level * 0.012})`;
+      mctx.fill();
     }
-    c.filter = 'none';
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(milk, 0, 0, milk.width * SOFT, milk.height * SOFT);
 
     // Altitude rings at 30° and 60°, like an old star chart.
     c.setLineDash([1, 5]);
@@ -334,12 +366,12 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
 
     // Constellation lines; the one we are telling a story about, brighter.
     const hi = focus?.kind === 'fixed' ? focus.constellation : undefined;
-    for (const l of lines) {
-      const on = l.id === hi;
+    // One stroke for all the quiet ones: 88 separate strokes were most of the cost of a redraw.
+    for (const on of [false, true]) {
       c.strokeStyle = on ? 'rgba(255,214,140,0.95)' : 'rgba(233,200,140,0.32)';
       c.lineWidth = on ? 1.8 : 1;
       c.beginPath();
-      for (const s of l.segs) polyline(c, P, s);
+      for (const l of lines) if ((l.id === hi) === on) for (const s of l.segs) polyline(c, P, s);
       c.stroke();
     }
 
@@ -481,22 +513,26 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
   }
 
   function drawGround(v: View) {
+    fit(front, canvas.width, canvas.height);
+    fctx.setTransform(1, 0, 0, 1, 0, 0);
+    fctx.clearRect(0, 0, front.width, front.height);
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const P = projector(v);
     // The city's glow, following the curve of the horizon.
-    ctx.lineCap = 'round';
+    fctx.lineCap = 'round';
     for (let alt = 14; alt >= 0; alt -= 2) {
-      ctx.strokeStyle = `rgba(255,150,90,${0.05 * (0.2 + 0.8 * city) * (1 - alt / 14) ** 2})`;
-      ctx.lineWidth = 2 * v.scale * Math.tan(rad);
-      ctx.beginPath();
-      polyline(ctx, P, Array.from({ length: 73 }, (_, i) => ({ alt, az: v.az0 - 180 + i * 5 })), -90);
-      ctx.stroke();
+      fctx.strokeStyle = `rgba(255,150,90,${0.05 * (0.2 + 0.8 * city) * (1 - alt / 14) ** 2})`;
+      fctx.lineWidth = 2 * v.scale * Math.tan(rad);
+      fctx.beginPath();
+      polyline(fctx, P, Array.from({ length: 73 }, (_, i) => ({ alt, az: v.az0 - 180 + i * 5 })), -90);
+      fctx.stroke();
     }
 
     const fill = (pts: { alt: number; az: number }[], color: string) => {
-      ctx.beginPath();
-      polyline(ctx, P, pts, -90);
-      ctx.fillStyle = color;
-      ctx.fill();
+      fctx.beginPath();
+      polyline(fctx, P, pts, -90);
+      fctx.fillStyle = color;
+      fctx.fill();
     };
     // Mountains: far, so a little lighter and bluer than the city in front.
     const cdmx = getPlace().horizon === 'cdmx';
@@ -504,11 +540,11 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
       fill([...m.map(([az, alt]) => ({ az, alt: alt * EXAGGERATE })), { az: m[m.length - 1][0], alt: -3 }, { az: m[0][0], alt: -3 }], '#151a38');
     }
     // Snow on the two volcanoes' summits.
-    ctx.fillStyle = 'rgba(220,225,245,0.55)';
+    fctx.fillStyle = 'rgba(220,225,245,0.55)';
     for (const [a1, a2, top] of cdmx ? [[117.6, 119.2, 2.7], [129.1, 131.1, 2.3]] : []) {
-      ctx.beginPath();
-      polyline(ctx, P, [{ az: a1, alt: (top - 0.35) * EXAGGERATE }, { az: (a1 + a2) / 2 - 0.4, alt: top * EXAGGERATE }, { az: (a1 + a2) / 2 + 0.4, alt: top * EXAGGERATE }, { az: a2, alt: (top - 0.35) * EXAGGERATE }], -90);
-      ctx.fill();
+      fctx.beginPath();
+      polyline(fctx, P, [{ az: a1, alt: (top - 0.35) * EXAGGERATE }, { az: (a1 + a2) / 2 - 0.4, alt: top * EXAGGERATE }, { az: (a1 + a2) / 2 + 0.4, alt: top * EXAGGERATE }, { az: a2, alt: (top - 0.35) * EXAGGERATE }], -90);
+      fctx.fill();
     }
     // The city.
     for (const b of BUILDINGS) {
@@ -522,30 +558,30 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
         if (s % 2 || (s % 1000) / 1000 >= city) continue;
         const xy = P((h * (s % 97)) / 110, b.az + (b.w * (s % 89)) / 100, -90);
         if (!xy) continue;
-        ctx.fillStyle = 'rgba(255,200,120,0.55)';
-        ctx.fillRect(xy[0], xy[1], 1.6, 1.6);
+        fctx.fillStyle = 'rgba(255,200,120,0.55)';
+        fctx.fillRect(xy[0], xy[1], 1.6, 1.6);
       }
     }
     // Ground: everything outside the horizon circle (looking up, that circle surrounds you).
-    ctx.beginPath();
-    ctx.rect(-W, -H, 3 * W, 3 * H);
+    fctx.beginPath();
+    fctx.rect(-W, -H, 3 * W, 3 * H);
     for (let i = 0; i <= 180; i++) {
       const xy = P(0, i * 2, -0.995);
       if (!xy) continue;
-      if (i) ctx.lineTo(xy[0], xy[1]);
-      else ctx.moveTo(xy[0], xy[1]);
+      if (i) fctx.lineTo(xy[0], xy[1]);
+      else fctx.moveTo(xy[0], xy[1]);
     }
-    ctx.closePath();
-    ctx.fillStyle = '#05060d';
-    ctx.fill('evenodd');
+    fctx.closePath();
+    fctx.fillStyle = '#05060d';
+    fctx.fill('evenodd');
     // Compass points on the ground.
-    ctx.font = `600 13px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(233,200,140,0.75)';
+    fctx.font = `600 13px ${FONT}`;
+    fctx.textAlign = 'center';
+    fctx.textBaseline = 'top';
+    fctx.fillStyle = 'rgba(233,200,140,0.75)';
     CARDINALS.forEach((name, i) => {
       const xy = P(-3, i * 45);
-      if (xy && xy[0] > 10 && xy[0] < W - 10) ctx.fillText(name, xy[0], Math.min(xy[1], H - 18));
+      if (xy && xy[0] > 10 && xy[0] < W - 10) fctx.fillText(name, xy[0], Math.min(xy[1], H - 18));
     });
   }
 
@@ -604,12 +640,19 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     const v = view();
     if (dirty) drawBack(v);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(back, 0, 0);
+    ctx.drawImage(back, 0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawStars(v, t);
     drawBodies(v);
     drawTargets(v, t);
-    drawGround(v);
+    const key = [v.az0, v.alt0, v.cx, W, H, dpr, city].join();
+    if (key !== frontKey) {
+      drawGround(v);
+      frontKey = key;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(front, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawFocus(v, t);
   }
 
@@ -625,7 +668,7 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
       az0 = pan.from + (pan.to - pan.from) * e;
       lift = pan.lift0 + (pan.lift1 - pan.lift0) * e;
       dirty = true;
-      moving = k < 1;
+      onTheMove();
       if (k >= 1) pan = null;
     }
     frame(t);
@@ -663,11 +706,11 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     drag.moved = true;
     const degPerPx = fovDeg() / (W - inset);
     az0 = (drag.az - (e.clientX - drag.x) * degPerPx + 360) % 360;
-    moving = true;
+    onTheMove();
     dirty = true;
     kick();
   });
-  const release = () => { if (drag) { drag = null; moving = false; dirty = true; kick(); } };
+  const release = () => { if (drag) { drag = null; dirty = true; kick(); } };
   canvas.addEventListener('pointerup', (e) => {
     const tap = drag && !drag.moved;
     release();
@@ -774,16 +817,22 @@ export function createSkyView(canvas: HTMLCanvasElement, opts: SkyViewOptions) {
     },
     /** Draw another moment (e.g. the best hour tonight for an object). */
     async setTime(d: Date) {
+      // Two changes in a row: someone is sliding the clock.
+      if (performance.now() - lastSet < 250) onTheMove();
+      lastSet = performance.now();
       when = d;
       opts.onTime?.(d);
       computeFixed();
       await computeBodies();
       computeTargets();
       computeFocus();
+      // The object view looks at its object: a planet moves across the sky with the hour.
+      if (opts.mode === 'object' && focusPos) az0 = focusPos.az;
       dirty = true;
       kick();
     },
     destroy() {
+      clearTimeout(settle);
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();

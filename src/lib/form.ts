@@ -3,8 +3,10 @@
 
 export const LEVELS = [
   { value: '8-12', label: '8 a 12 años' },
-  { value: '13-18', label: '13 a 18 años' },
+  // Stored as '13-18' (see the table's CHECK), but it is also the version adults read.
+  { value: '13-18', label: '13 años o más' },
 ] as const;
+export const levelLabel = (level: string) => LEVELS.find((l) => l.value === level)!.label;
 
 export const INTERESTS = [
   { value: 'moon', label: 'La Luna' },
